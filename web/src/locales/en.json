@@ -302,5 +302,9 @@
   "repcol.rx": "Rx",
   "reports.totalsCost": "Cost",
   "reports.totalsRetail": "Retail",
-  "reports.totalsMargin": "Margin"
+  "reports.totalsMargin": "Margin",
+  "ins.st.PENDING": "Pending",
+  "ins.st.SUBMITTED": "Submitted",
+  "ins.st.ACCEPTED": "Accepted",
+  "ins.st.REJECTED": "Rejected"
 }

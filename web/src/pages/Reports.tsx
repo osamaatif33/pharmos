@@ -102,7 +102,7 @@ function ClaimsPanel() {
           { key: 'sale', label: '#', render: (r: any) => r.sale?.number },
           { key: 'providerName', label: t('ins.provider') },
           { key: 'amountMinor', label: t('ins.amount'), num: true, render: (r: any) => money(r.amountMinor) },
-          { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind={r.status === 'ACCEPTED' ? 'ok' : r.status === 'REJECTED' ? 'danger' : 'info'}>{r.status}</Badge> },
+          { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind={r.status === 'ACCEPTED' ? 'ok' : r.status === 'REJECTED' ? 'danger' : 'info'}>{t(`ins.st.${r.status}`)}</Badge> },
           { key: 'externalRef', label: t('ins.ref') },
           { key: 'actions', label: '', render: (r: any) => r.status === 'SUBMITTED' ? (
             <div className="btn-row">

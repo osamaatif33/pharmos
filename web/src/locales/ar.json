@@ -302,5 +302,9 @@
   "repcol.rx": "رقم الروشتة",
   "reports.totalsCost": "إجمالي التكلفة",
   "reports.totalsRetail": "إجمالي البيع",
-  "reports.totalsMargin": "الهامش المتوقع"
+  "reports.totalsMargin": "الهامش المتوقع",
+  "ins.st.PENDING": "قيد الانتظار",
+  "ins.st.SUBMITTED": "تم التقديم",
+  "ins.st.ACCEPTED": "مقبولة",
+  "ins.st.REJECTED": "مرفوضة"
 }
