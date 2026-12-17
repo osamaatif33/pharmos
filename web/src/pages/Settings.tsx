@@ -106,6 +106,8 @@ export function Settings() {
         <p className="small muted" style={{ marginTop: '.6rem' }}>Clinical checks are decision support only. A licensed pharmacist must review all dispensing.</p>
       </Card>
 
+      <SecurityCard />
+
       <Card title={t('settings.country')}>
         <Table rows={profiles.data?.items ?? []} keyOf={(r: any) => r.code} columns={[
           { key: 'name', label: 'Country' },
@@ -137,5 +139,89 @@ export function Settings() {
         </Card>
       </div>
     </>
+  );
+}
+
+
+function SecurityCard() {
+  const { me, reload } = useAuth();
+  const { t } = useI18n();
+  const toast = useToast();
+  const [step, setStep] = useState<'idle' | 'setup' | 'enabled'>('idle');
+  const [secret, setSecret] = useState('');
+  const [code, setCode] = useState('');
+  const [codes, setCodes] = useState<string[]>([]);
+  const remaining = useApi<any>('/auth/2fa/recovery-codes');
+
+  async function startSetup() {
+    try {
+      const res = await api.post('/auth/2fa/setup', {});
+      setSecret(res.secret);
+      setStep('setup');
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  async function enable() {
+    try {
+      const res = await api.post('/auth/2fa/enable', { code });
+      setCodes(res.recoveryCodes ?? []);
+      setStep('enabled');
+      remaining.reload();
+      await reload();
+      toast.push('2FA enabled', 'success');
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  async function disable() {
+    try {
+      await api.post('/auth/2fa/disable', { code });
+      setStep('idle'); setCode(''); setCodes([]);
+      remaining.reload(); await reload();
+      toast.push('2FA disabled', 'success');
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  async function regenerate() {
+    try {
+      const res = await api.post('/auth/2fa/recovery-codes', { code });
+      setCodes(res.recoveryCodes ?? []);
+      setStep('enabled');
+      remaining.reload();
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+
+  return (
+    <Card title={t('settings.security')}>
+      <div className="row-between">
+        <div className="small muted">
+          {me?.user.twoFactorEnabled ? `2FA: on · ${remaining.data?.remaining ?? 0} recovery codes left` : '2FA: off'}
+        </div>
+        <div className="btn-row">
+          {!me?.user.twoFactorEnabled && <button className="btn-sm btn-primary" onClick={startSetup}>{t('settings.enable2fa')}</button>}
+          {me?.user.twoFactorEnabled && (
+            <>
+              <input style={{ width: 130 }} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value)} />
+              <button className="btn-sm" onClick={regenerate}>{t('settings.newRecovery')}</button>
+              <button className="btn-sm btn-danger" onClick={disable}>{t('settings.disable2fa')}</button>
+            </>
+          )}
+        </div>
+      </div>
+      {step === 'setup' && (
+        <div className="stack" style={{ marginTop: '.75rem' }}>
+          <div className="small">Add this secret to your authenticator app, then enter the 6-digit code:</div>
+          <code style={{ fontSize: '1rem', letterSpacing: '.08em' }}>{secret}</code>
+          <div className="btn-row">
+            <input style={{ width: 130 }} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value)} />
+            <button className="btn-primary btn-sm" onClick={enable}>{t('common.confirm')}</button>
+          </div>
+        </div>
+      )}
+      {codes.length > 0 && (
+        <div className="alert warn" style={{ marginTop: '.75rem', display: 'block' }}>
+          <strong>Recovery codes - save them now, they are shown once:</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '.35rem', marginTop: '.5rem', fontFamily: 'monospace' }}>
+            {codes.map((c) => <span key={c}>{c}</span>)}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }

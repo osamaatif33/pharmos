@@ -205,3 +205,61 @@ inventoryRouter.post('/counts/:id/close', requirePermission('inventory.adjust'),
   await audit(auditCtx(req), { action: 'inventory.count_closed', entityType: 'StockCount', entityId: count.id, after: { variances: count.lines.filter((l) => l.variance !== 0).length } });
   res.json({ ok: true });
 }));
+
+// ---- Branch-to-branch transfers ----
+inventoryRouter.post('/transfers', requirePermission('inventory.write'), asyncHandler(async (req: AuthedRequest, res) => {
+  const body = z.object({
+    toBranchId: z.string(),
+    note: z.string().optional(),
+    items: z.array(z.object({ batchId: z.string(), qty: z.number().int().positive() })).min(1),
+  }).parse(req.body);
+  const fromBranchId = req.user!.branchId!;
+  if (body.toBranchId === fromBranchId) throw badRequest('Choose a different destination branch');
+  const target = await prisma.branch.findUnique({ where: { id: body.toBranchId } });
+  if (!target) throw notFound('Destination branch not found');
+  if (req.user!.role !== 'OWNER') throw badRequest('Only the owner can move stock between branches');
+
+  const result = await prisma.$transaction(async (tx) => {
+    const count = await tx.stockTransfer.count();
+    const transfer = await tx.stockTransfer.create({
+      data: { number: `TR-${String(count + 1).padStart(6, '0')}`, fromBranchId, toBranchId: body.toBranchId, note: body.note ?? null, actorId: req.user!.id },
+    });
+    for (const line of body.items) {
+      const batch = await tx.batch.findUnique({ where: { id: line.batchId } });
+      if (!batch || batch.branchId !== fromBranchId) throw notFound('Batch not found in your branch');
+      if (batch.qtyOnHand < line.qty) throw badRequest(`Only ${batch.qtyOnHand} of ${batch.batchNo} available`);
+      if (isExpired(batch.expiryDate)) throw badRequest(`Batch ${batch.batchNo} is expired and cannot be transferred`);
+
+      const updatedFrom = await tx.batch.update({ where: { id: batch.id }, data: { qtyOnHand: { decrement: line.qty } } });
+      await recordMovement(tx, {
+        branchId: fromBranchId, productId: batch.productId, batchId: batch.id, type: 'TRANSFER_OUT', qtyDelta: -line.qty,
+        balanceAfter: updatedFrom.qtyOnHand, unitCostMinor: batch.costMinor, refType: 'StockTransfer', refId: transfer.id, actorId: req.user!.id,
+      });
+
+      const targetBatch = await tx.batch.upsert({
+        where: { branchId_productId_batchNo_expiryDate: { branchId: body.toBranchId, productId: batch.productId, batchNo: batch.batchNo, expiryDate: batch.expiryDate } },
+        create: { branchId: body.toBranchId, productId: batch.productId, batchNo: batch.batchNo, expiryDate: batch.expiryDate, qtyOnHand: line.qty, costMinor: batch.costMinor, supplierId: batch.supplierId },
+        update: { qtyOnHand: { increment: line.qty } },
+      });
+      await recordMovement(tx, {
+        branchId: body.toBranchId, productId: batch.productId, batchId: targetBatch.id, type: 'TRANSFER_IN', qtyDelta: line.qty,
+        balanceAfter: targetBatch.qtyOnHand, unitCostMinor: batch.costMinor, refType: 'StockTransfer', refId: transfer.id, actorId: req.user!.id,
+      });
+      await tx.stockTransferItem.create({
+        data: { stockTransferId: transfer.id, productId: batch.productId, batchNo: batch.batchNo, expiryDate: batch.expiryDate, qty: line.qty, unitCostMinor: batch.costMinor },
+      });
+    }
+    return transfer;
+  });
+  await audit(auditCtx(req), { action: 'inventory.transfer', entityType: 'StockTransfer', entityId: result.id, after: { to: body.toBranchId, lines: body.items.length } });
+  res.status(201).json(result);
+}));
+
+inventoryRouter.get('/transfers', requirePermission('inventory.read'), asyncHandler(async (req: AuthedRequest, res) => {
+  const branchId = req.user!.branchId ?? '';
+  const items = await prisma.stockTransfer.findMany({
+    where: { OR: [{ fromBranchId: branchId }, { toBranchId: branchId }] },
+    orderBy: { createdAt: 'desc' }, take: 50, include: { items: true },
+  });
+  res.json({ items });
+}));

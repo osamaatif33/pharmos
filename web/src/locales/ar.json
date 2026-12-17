@@ -172,5 +172,12 @@
   "audit.action": "الإجراء",
   "audit.entity": "الكيان",
   "disclaimer.text": "الفحوصات الدوائية مساعدة للقرار فقط. يجب أن يراجع صيدلي مرخّص كل عملية صرف.",
-  "pos.items": "صنف"
+  "pos.items": "صنف",
+  "inv.transfers": "تحويل بين الفروع",
+  "inv.newTransfer": "تحويل جديد",
+  "inv.toBranch": "الفرع المستلم",
+  "settings.security": "الأمان (التحقق بخطوتين)",
+  "settings.enable2fa": "تفعيل التحقق بخطوتين",
+  "settings.disable2fa": "إلغاء التحقق بخطوتين",
+  "settings.newRecovery": "أكواد استرداد جديدة"
 }

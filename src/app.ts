@@ -18,6 +18,7 @@ import { purchasingRouter } from './routes/purchasing';
 import { reportsRouter } from './routes/reports';
 import { notificationsRouter } from './routes/notifications';
 import { adminRouter, metaRouter } from './routes/admin';
+import { insuranceRouter } from './routes/insurance';
 import { openapiDocument } from './openapi';
 
 export function createApp() {
@@ -44,6 +45,7 @@ export function createApp() {
   api.use('/purchasing', purchasingRouter);
   api.use('/reports', reportsRouter);
   api.use('/notifications', notificationsRouter);
+  api.use('/insurance', insuranceRouter);
   api.use('/', adminRouter);
   app.use('/api/v1', api);
 

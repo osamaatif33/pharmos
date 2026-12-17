@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -21,6 +22,29 @@ const loginSchema = z.object({
 });
 
 const MAX_FAILED = 8;
+
+function makeRecoveryCodes(count = 10): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const raw = crypto.randomBytes(5).toString('hex').toUpperCase();
+    codes.push(`${raw.slice(0, 5)}-${raw.slice(5, 10)}`);
+  }
+  return codes;
+}
+
+async function storeRecoveryCodes(userId: string, codes: string[]) {
+  await prisma.recoveryCode.deleteMany({ where: { userId, usedAt: null } });
+  await prisma.recoveryCode.createMany({ data: codes.map((c) => ({ userId, codeHash: sha256(c) })) });
+}
+
+/** A one-time recovery code works as the second factor when the authenticator is lost. */
+async function consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
+  const normalised = code.trim().toUpperCase();
+  const row = await prisma.recoveryCode.findUnique({ where: { codeHash: sha256(normalised) } });
+  if (!row || row.userId !== userId || row.usedAt) return false;
+  await prisma.recoveryCode.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+  return true;
+}
 const LOCK_MINUTES = 15;
 
 async function issueTokens(user: { id: string; role: string; branchId: string | null; fullName: string; email: string }, req: any) {
@@ -50,7 +74,8 @@ authRouter.post('/login', asyncHandler(async (req, res) => {
   }
   if (user.twoFactorEnabled) {
     if (!body.totp) return res.status(401).json({ error: { code: 'TOTP_REQUIRED', message: 'Enter your authenticator code' } });
-    if (!user.twoFactorSecret || !verifyTotp(user.twoFactorSecret, body.totp)) throw unauthorized('Invalid authenticator code');
+    const totpOk = !!user.twoFactorSecret && verifyTotp(user.twoFactorSecret, body.totp);
+    if (!totpOk && !(await consumeRecoveryCode(user.id, body.totp))) throw unauthorized('Invalid authenticator or recovery code');
   }
   await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
   const tokens = await issueTokens(user, req);
@@ -123,8 +148,11 @@ authRouter.post('/2fa/enable', authenticate, asyncHandler(async (req: AuthedRequ
   if (!user?.twoFactorSecret) throw badRequest('Start 2FA setup first');
   if (!verifyTotp(user.twoFactorSecret, code)) throw badRequest('Invalid authenticator code');
   await prisma.user.update({ where: { id: user.id }, data: { twoFactorEnabled: true } });
+  const recoveryCodes = makeRecoveryCodes();
+  await storeRecoveryCodes(user.id, recoveryCodes);
   await audit(auditCtx(req), { action: 'auth.2fa_enabled', entityType: 'User', entityId: user.id });
-  res.json({ ok: true });
+  // Shown once: the user must store these somewhere safe.
+  res.json({ ok: true, recoveryCodes });
 }));
 
 authRouter.post('/2fa/disable', authenticate, asyncHandler(async (req: AuthedRequest, res) => {
@@ -134,4 +162,22 @@ authRouter.post('/2fa/disable', authenticate, asyncHandler(async (req: AuthedReq
   await prisma.user.update({ where: { id: user.id }, data: { twoFactorEnabled: false, twoFactorSecret: null } });
   await audit(auditCtx(req), { action: 'auth.2fa_disabled', entityType: 'User', entityId: user.id });
   res.json({ ok: true });
+}));
+
+/** Regenerate the recovery codes (requires a valid authenticator code). */
+authRouter.post('/2fa/recovery-codes', authenticate, asyncHandler(async (req: AuthedRequest, res) => {
+  const { code } = z.object({ code: z.string().min(6) }).parse(req.body);
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user?.twoFactorEnabled || !user.twoFactorSecret) throw badRequest('Two-factor authentication is not enabled');
+  if (!verifyTotp(user.twoFactorSecret, code)) throw badRequest('Invalid authenticator code');
+  const recoveryCodes = makeRecoveryCodes();
+  await storeRecoveryCodes(user.id, recoveryCodes);
+  await audit(auditCtx(req), { action: 'auth.2fa_recovery_regenerated', entityType: 'User', entityId: user.id });
+  res.json({ recoveryCodes });
+}));
+
+/** How many unused recovery codes remain. */
+authRouter.get('/2fa/recovery-codes', authenticate, asyncHandler(async (req: AuthedRequest, res) => {
+  const remaining = await prisma.recoveryCode.count({ where: { userId: req.user!.id, usedAt: null } });
+  res.json({ remaining });
 }));

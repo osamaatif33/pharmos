@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
+import fs from 'fs';
 import { Response } from 'express';
+import { ARABIC_FONT_BOLD, ARABIC_FONT_REGULAR, hasArabic, shapeForPdf } from './arabic';
 
 export function toCsv(rows: Record<string, any>[], columns?: string[]): string {
   if (rows.length === 0) return '';
@@ -17,32 +19,55 @@ export function sendCsv(res: Response, filename: string, rows: Record<string, an
   res.send('\uFEFF' + toCsv(rows, columns));
 }
 
+function registerFonts(doc: PDFKit.PDFDocument) {
+  const hasRegular = fs.existsSync(ARABIC_FONT_REGULAR);
+  const hasBold = fs.existsSync(ARABIC_FONT_BOLD);
+  if (hasRegular) doc.registerFont('arabic', ARABIC_FONT_REGULAR);
+  if (hasBold) doc.registerFont('arabic-bold', ARABIC_FONT_BOLD);
+  return { hasRegular, hasBold };
+}
+
 /**
- * Simple tabular PDF. Latin glyphs only in the built-in font: for Arabic output
- * use the print view (the browser shapes Arabic correctly) - documented in the README.
+ * Tabular PDF. Arabic cells are shaped and drawn with a bundled Noto Sans Arabic font,
+ * right-aligned; Latin and number cells use the built-in Helvetica.
  */
-export function sendPdf(res: Response, filename: string, opts: { title: string; subtitle?: string; columns: { key: string; label: string; width?: number }[]; rows: Record<string, any>[]; footer?: string }) {
+export function sendPdf(res: Response, filename: string, opts: {
+  title: string; subtitle?: string; columns: { key: string; label: string; width?: number }[];
+  rows: Record<string, any>[]; footer?: string;
+}) {
   const doc = new PDFDocument({ margin: 40, size: 'A4' });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   doc.pipe(res);
-  doc.fontSize(16).text(opts.title, { align: 'left' });
-  if (opts.subtitle) doc.moveDown(0.2).fontSize(9).fillColor('#555').text(opts.subtitle);
-  doc.moveDown(0.6).fillColor('#000');
-  const startX = 40;
+  const fonts = registerFonts(doc);
+
+  const drawText = (text: string, x: number, y: number, width: number, bold = false) => {
+    const shaped = shapeForPdf(text);
+    if (hasArabic(text) && fonts.hasRegular) {
+      doc.font(bold && fonts.hasBold ? 'arabic-bold' : 'arabic').fontSize(9).text(shaped, x, y, { width, align: 'right' });
+    } else {
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).text(shaped, x, y, { width, align: 'left' });
+    }
+  };
+
+  doc.font(fonts.hasBold ? 'arabic-bold' : 'Helvetica-Bold').fontSize(15).fillColor('#0f172a')
+    .text(shapeForPdf(opts.title), 40, 40, { align: 'left', width: 515 });
+  if (opts.subtitle) doc.moveDown(0.2).font('Helvetica').fontSize(9).fillColor('#555').text(opts.subtitle);
+  doc.moveDown(0.8).fillColor('#000');
+
   const widths = opts.columns.map((c) => c.width ?? Math.floor(515 / opts.columns.length));
   const headerY = doc.y;
-  doc.fontSize(9).font('Helvetica-Bold');
-  let x = startX;
-  opts.columns.forEach((c, i) => { doc.text(c.label, x, headerY, { width: widths[i] }); x += widths[i]; });
-  doc.font('Helvetica').moveDown(0.6);
+  let x = 40;
+  opts.columns.forEach((c, i) => { drawText(c.label, x, headerY, widths[i], true); x += widths[i]; });
+  doc.moveDown(0.7);
+
   for (const row of opts.rows.slice(0, 500)) {
     const y = doc.y;
-    x = startX;
-    opts.columns.forEach((c, i) => { doc.text(String(row[c.key] ?? ''), x, y, { width: widths[i] }); x += widths[i]; });
-    doc.moveDown(0.4);
+    x = 40;
+    opts.columns.forEach((c, i) => { drawText(String(row[c.key] ?? ''), x, y, widths[i]); x += widths[i]; });
+    doc.moveDown(0.45);
     if (doc.y > 760) doc.addPage();
   }
-  if (opts.footer) doc.moveDown(1).fontSize(8).fillColor('#777').text(opts.footer);
+  if (opts.footer) doc.moveDown(1).font('Helvetica').fontSize(8).fillColor('#777').text(opts.footer);
   doc.end();
 }

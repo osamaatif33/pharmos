@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { downloadFile } from '../api';
+import { api, downloadFile } from '../api';
 import { useI18n } from '../i18n';
-import { Card, Table, useApi, useMoneyFmt } from '../components/ui';
+import { Badge, Card, Table, useApi, useMoneyFmt, useToast } from '../components/ui';
 import { daysAgoISO, todayISO } from '../format';
 
 const REPORTS = [
@@ -63,6 +63,54 @@ export function Reports() {
           </div>
         )}
         <Table rows={data.data?.rows ?? []} empty={t('common.empty')} columns={active.cols.map((c: any) => ({ ...c, render: c.money ? (r: any) => money(r[c.key]) : undefined }))} />
+      </Card>
+      {active.id === 'insurance-claims' && <ClaimsPanel />}
+    </>
+  );
+}
+
+
+function ClaimsPanel() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const money = useMoneyFmt();
+  const pending = useApi<any>('/insurance/pending');
+  const claims = useApi<any>('/insurance/claims');
+  async function submit(saleId: string) {
+    try {
+      await api.post('/insurance/claims', { saleId, submit: true });
+      toast.push('Claim submitted', 'success');
+      pending.reload(); claims.reload();
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  async function setStatus(id: string, status: 'ACCEPTED' | 'REJECTED') {
+    try { await api.patch(`/insurance/claims/${id}`, { status }); claims.reload(); } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  return (
+    <>
+      <Card title="Insured sales without a claim">
+        <Table rows={pending.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
+          { key: 'number', label: '#' },
+          { key: 'createdAt', label: t('common.date'), render: (r: any) => String(r.createdAt).slice(0, 10) },
+          { key: 'insuranceCoveredMinor', label: 'Covered', num: true, render: (r: any) => money(r.insuranceCoveredMinor) },
+          { key: 'patientCopayMinor', label: 'Co-pay', num: true, render: (r: any) => money(r.patientCopayMinor) },
+          { key: 'actions', label: '', render: (r: any) => <button className="btn-sm btn-primary" onClick={() => submit(r.id)}>Submit claim</button> },
+        ]} />
+      </Card>
+      <Card title="Claims">
+        <Table rows={claims.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
+          { key: 'sale', label: '#', render: (r: any) => r.sale?.number },
+          { key: 'providerName', label: 'Provider' },
+          { key: 'amountMinor', label: 'Amount', num: true, render: (r: any) => money(r.amountMinor) },
+          { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind={r.status === 'ACCEPTED' ? 'ok' : r.status === 'REJECTED' ? 'danger' : 'info'}>{r.status}</Badge> },
+          { key: 'externalRef', label: 'Ref' },
+          { key: 'actions', label: '', render: (r: any) => r.status === 'SUBMITTED' ? (
+            <div className="btn-row">
+              <button className="btn-sm" onClick={() => setStatus(r.id, 'ACCEPTED')}>Accept</button>
+              <button className="btn-sm" onClick={() => setStatus(r.id, 'REJECTED')}>Reject</button>
+            </div>
+          ) : null },
+        ]} />
       </Card>
     </>
   );

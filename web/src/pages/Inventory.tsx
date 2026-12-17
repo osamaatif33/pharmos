@@ -5,11 +5,11 @@ import { useI18n } from '../i18n';
 import { Badge, Card, Empty, Field, Modal, Table, useApi, useMoneyFmt, useToast } from '../components/ui';
 import { dateShort, daysUntil } from '../format';
 
-type Tab = 'alerts' | 'products' | 'batches' | 'movements';
+type Tab = 'alerts' | 'products' | 'batches' | 'movements' | 'transfers';
 
 export function Inventory() {
   const { t, lang } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const money = useMoneyFmt();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('alerts');
@@ -23,6 +23,8 @@ export function Inventory() {
   const products = useApi<any>(`/catalog/products?search=${encodeURIComponent(search)}&pageSize=50`);
   const batches = useApi<any>('/inventory/batches?pageSize=100');
   const movements = useApi<any>('/inventory/movements?pageSize=100');
+  const transfers = useApi<any>(tab === 'transfers' ? '/inventory/transfers' : null, [tab]);
+  const [showTransfer, setShowTransfer] = useState(false);
 
   const refreshAll = () => { alerts.reload(); products.reload(); batches.reload(); movements.reload(); };
 
@@ -37,9 +39,9 @@ export function Inventory() {
       </div>
 
       <div className="tabs">
-        {(['alerts', 'products', 'batches', 'movements'] as Tab[]).map((k) => (
+        {(['alerts', 'products', 'batches', 'movements', 'transfers'] as Tab[]).map((k) => (
           <button key={k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
-            {t(k === 'alerts' ? 'inv.alerts' : k === 'products' ? 'inv.product' : k === 'batches' ? 'inv.batches' : 'inv.movements')}
+            {t(k === 'alerts' ? 'inv.alerts' : k === 'products' ? 'inv.product' : k === 'batches' ? 'inv.batches' : k === 'movements' ? 'inv.movements' : 'inv.transfers')}
           </button>
         ))}
       </div>
@@ -133,6 +135,19 @@ export function Inventory() {
         </Card>
       )}
 
+      {tab === 'transfers' && (
+        <Card title={t('inv.transfers')} actions={can('inventory.write') && me?.user.role === 'OWNER' ? <button className="btn-sm btn-primary" onClick={() => setShowTransfer(true)}>+ {t('inv.newTransfer')}</button> : null}>
+          <Table rows={transfers.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
+            { key: 'number', label: '#' },
+            { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
+            { key: 'route', label: t('common.branch'), render: (r: any) => `${r.fromBranchId.slice(-4)} → ${r.toBranchId.slice(-4)}` },
+            { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => `${i.batchNo} ×${i.qty}`).join(', ') },
+            { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind="ok">{r.status}</Badge> },
+          ]} />
+        </Card>
+      )}
+
+      {showTransfer && <TransferModal onClose={() => setShowTransfer(false)} onSaved={() => { setShowTransfer(false); transfers.reload(); refreshAll(); }} />}
       {showProduct && <ProductModal onClose={() => setShowProduct(false)} onSaved={() => { setShowProduct(false); refreshAll(); }} />}
       {receiveFor && <ReceiveModal product={receiveFor} onClose={() => setReceiveFor(null)} onSaved={() => { setReceiveFor(null); refreshAll(); }} />}
       {adjustFor && <AdjustModal product={adjustFor} onClose={() => setAdjustFor(null)} onSaved={() => { setAdjustFor(null); refreshAll(); }} />}
@@ -261,6 +276,52 @@ function WriteOffModal({ batch, onClose, onSaved }: { batch: any; onClose: () =>
           </select>
         </Field>
       </div>
+    </Modal>
+  );
+}
+
+
+function TransferModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const branches = useApi<any>('/branches');
+  const batches = useApi<any>('/inventory/batches?pageSize=200');
+  const [toBranchId, setToBranchId] = useState('');
+  const [lines, setLines] = useState<any[]>([]);
+  const [note, setNote] = useState('');
+  const add = (b: any) => setLines((prev) => prev.find((l) => l.batchId === b.id) ? prev : [...prev, { batchId: b.id, label: `${b.product?.nameEn} · ${b.batchNo} · ${b.expiryDate.slice(0, 10)}`, qty: 1, available: b.qtyOnHand }]);
+  async function save() {
+    try {
+      await api.post('/inventory/transfers', { toBranchId, note, items: lines.map((l) => ({ batchId: l.batchId, qty: Number(l.qty) })) });
+      toast.push('OK', 'success'); onSaved();
+    } catch (e: any) { toast.push(e.message, 'error'); }
+  }
+  return (
+    <Modal wide title={t('inv.newTransfer')} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save} disabled={!toBranchId || lines.length === 0}>{t('common.save')}</button></>}>
+      <Field label={t('inv.toBranch')}>
+        <select value={toBranchId} onChange={(e) => setToBranchId(e.target.value)}>
+          <option value="">—</option>
+          {(branches.data?.items ?? []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </Field>
+      <Field label={t('inv.batches')}>
+        <select value="" onChange={(e) => { const b = (batches.data?.items ?? []).find((x: any) => x.id === e.target.value); if (b) add(b); }}>
+          <option value="">—</option>
+          {(batches.data?.items ?? []).filter((b: any) => !b.expired).map((b: any) => (
+            <option key={b.id} value={b.id}>{b.product?.nameEn} · {b.batchNo} · {b.qtyOnHand}</option>
+          ))}
+        </select>
+      </Field>
+      {lines.map((l, idx) => (
+        <div key={l.batchId} className="row-between">
+          <span className="small">{l.label}</span>
+          <div className="btn-row">
+            <input className="qty-input" value={l.qty} onChange={(e) => setLines((prev) => prev.map((x, i) => i === idx ? { ...x, qty: e.target.value } : x))} />
+            <button className="btn-sm" onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>✕</button>
+          </div>
+        </div>
+      ))}
+      <Field label={t('common.notes')}><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
     </Modal>
   );
 }

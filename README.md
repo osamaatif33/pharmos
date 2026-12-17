@@ -114,7 +114,7 @@ Full contract: `GET /api/v1/openapi.json`.
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/2fa/*`, `GET /auth/me` |
+| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/2fa/*` (incl. recovery codes), `GET /auth/me` |
 | Catalog | `GET/POST /catalog/products`, `PATCH /catalog/products/:id`, `GET /catalog/products/barcode/:code` |
 | Inventory | `/inventory/batches`, `/receive`, `/adjust`, `/write-off`, `/supplier-return`, `/alerts`, `/movements`, `/counts` |
 | POS | `POST /sales`, `POST /sales/check`, `/sales/:id/returns`, `/sales/:id/void`, `/sales/holds`, `/sales/cash-sessions/*` |
@@ -123,6 +123,8 @@ Full contract: `GET /api/v1/openapi.json`.
 | Purchasing | `/purchasing/suppliers`, `/reorder-suggestions`, `/purchase-orders`, `/purchase-orders/:id/receive` |
 | Reports | `/reports/sales-summary`, `top-movers`, `slow-movers`, `stock-valuation`, `expiry-loss`, `cashiers`, `tax`, `insurance-claims`, `controlled-register` (`?format=json|csv|pdf`) |
 | Admin | `/users`, `/branches`, `/settings/config`, `/settings/profiles`, `/audit` |
+| Transfers | `POST /inventory/transfers`, `GET /inventory/transfers` |
+| Insurance | `POST /insurance/claims`, `GET /insurance/claims`, `GET /insurance/pending`, `PATCH /insurance/claims/:id` |
 
 Every protected route checks a permission on the server (`src/lib/permissions.ts`), not only in the UI.
 
@@ -227,9 +229,12 @@ Copy it to `.github/workflows/ci.yml` to activate it.
 
 ## Known limitations
 
-- Arabic PDF export: the server-side PDF uses a Latin font. Use the browser print view for Arabic
-  (browsers shape Arabic correctly); CSV/JSON exports are language-neutral.
-- 2FA is TOTP only; no SMS fallback or recovery codes yet.
+- Arabic PDF export shapes Arabic with a bundled Noto Sans Arabic font (`assets/fonts`). Mixed
+  Latin/Arabic lines inside one cell can still wrap awkwardly; CSV/JSON exports are language-neutral.
+- 2FA is TOTP with ten single-use recovery codes; there is no SMS fallback.
+- Insurance claims are submitted through a mock payer adapter (`src/routes/insurance.ts`,
+  `setClaimAdapter`); connecting a real payer means implementing `submit()`.
+- Branch-to-branch transfers are owner-only and complete immediately (no in-transit state).
 - The offline queue replays sales when the connection returns. It assumes stock was reserved at
   capture time; if that stock sold meanwhile the replay fails loudly instead of overselling.
 - Single-tenant per deployment: one pharmacy organisation with multiple branches.

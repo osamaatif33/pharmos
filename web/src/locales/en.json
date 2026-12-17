@@ -172,5 +172,12 @@
   "audit.action": "Action",
   "audit.entity": "Entity",
   "disclaimer.text": "Clinical checks are decision support only. A licensed pharmacist must review all dispensing.",
-  "pos.items": "items"
+  "pos.items": "items",
+  "inv.transfers": "Branch transfers",
+  "inv.newTransfer": "New transfer",
+  "inv.toBranch": "Destination branch",
+  "settings.security": "Security (2FA)",
+  "settings.enable2fa": "Enable 2FA",
+  "settings.disable2fa": "Disable 2FA",
+  "settings.newRecovery": "New recovery codes"
 }

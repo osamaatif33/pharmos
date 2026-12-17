@@ -279,3 +279,85 @@ describe('inventory, purchasing and reports', () => {
     expect(Object.keys(res.body.paths).length).toBeGreaterThan(20);
   });
 });
+
+describe('branch transfers', () => {
+  it('moves stock between branches and keeps the ledger on both sides', async () => {
+    const target = await prisma.branch.create({ data: { code: 'B2', name: 'Second branch', timezone: 'UTC' } });
+    const batch = await prisma.batch.findFirst({ where: { batchNo: 'P1' } });
+    const before = batch!.qtyOnHand;
+    const res = await api().post('/api/v1/inventory/transfers').set(auth(state.ownerToken)).send({
+      toBranchId: target.id, items: [{ batchId: batch!.id, qty: 5 }], note: 'weekly top-up',
+    });
+    expect(res.status).toBe(201);
+    const source = await prisma.batch.findUnique({ where: { id: batch!.id } });
+    expect(source!.qtyOnHand).toBe(before - 5);
+    const created = await prisma.batch.findFirst({ where: { branchId: target.id, batchNo: 'P1' } });
+    expect(created!.qtyOnHand).toBe(5);
+    const movements = await prisma.stockMovement.findMany({ where: { refType: 'StockTransfer' }, orderBy: { createdAt: 'asc' } });
+    expect(movements.map((m) => m.type)).toEqual(['TRANSFER_OUT', 'TRANSFER_IN']);
+  });
+
+  it('refuses a transfer that would move more than the batch holds', async () => {
+    const target = await prisma.branch.findFirst({ where: { code: 'B2' } });
+    const batch = await prisma.batch.findFirst({ where: { batchNo: 'P1' } });
+    const res = await api().post('/api/v1/inventory/transfers').set(auth(state.ownerToken)).send({
+      toBranchId: target!.id, items: [{ batchId: batch!.id, qty: 100000 }],
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('insurance claims', () => {
+  it('creates and submits a claim for an insured sale', async () => {
+    const provider = await prisma.insuranceProvider.create({ data: { branchId: state.branchId, name: 'Test Insurer', copayPct: 70 } });
+    const sale = await api().post('/api/v1/sales').set(auth(state.cashierToken)).send({
+      items: [{ productId: state.para.id, qty: 2 }],
+      insuranceProviderId: provider.id, coveragePct: 70,
+      payments: [{ method: 'CASH', amountMinor: 1000 }],
+    });
+    expect(sale.status).toBe(201);
+    expect(sale.body.sale.insuranceCoveredMinor).toBeGreaterThan(0);
+
+    const pending = await api().get('/api/v1/insurance/pending').set(auth(state.ownerToken));
+    expect(pending.body.items.some((s: any) => s.id === sale.body.sale.id)).toBe(true);
+
+    const claim = await api().post('/api/v1/insurance/claims').set(auth(state.ownerToken)).send({ saleId: sale.body.sale.id, submit: true });
+    expect(claim.status).toBe(201);
+    expect(claim.body.status).toBe('SUBMITTED');
+    expect(claim.body.externalRef).toBeTruthy();
+
+    const again = await api().post('/api/v1/insurance/claims').set(auth(state.ownerToken)).send({ saleId: sale.body.sale.id, submit: true });
+    expect(again.status).toBe(400);
+
+    const adjudicated = await api().patch(`/api/v1/insurance/claims/${claim.body.id}`).set(auth(state.ownerToken)).send({ status: 'ACCEPTED' });
+    expect(adjudicated.body.status).toBe('ACCEPTED');
+  });
+});
+
+describe('two-factor recovery codes', () => {
+  it('enables 2FA, returns recovery codes, and lets a code replace the authenticator', async () => {
+    const login = await api().post('/api/v1/auth/login').send({ email: 'cash@test.local', password: 'Passw0rd!' });
+    const token = login.body.accessToken;
+    const setup = await api().post('/api/v1/auth/2fa/setup').set(auth(token)).send({});
+    const secret = setup.body.secret;
+    const { totpCode } = await import('../src/lib/auth');
+    const enable = await api().post('/api/v1/auth/2fa/enable').set(auth(token)).send({ code: totpCode(secret) });
+    expect(enable.status).toBe(200);
+    expect(enable.body.recoveryCodes).toHaveLength(10);
+
+    const noCode = await api().post('/api/v1/auth/login').send({ email: 'cash@test.local', password: 'Passw0rd!' });
+    expect(noCode.status).toBe(401);
+    expect(noCode.body.error.code).toBe('TOTP_REQUIRED');
+
+    const withTotp = await api().post('/api/v1/auth/login').send({ email: 'cash@test.local', password: 'Passw0rd!', totp: totpCode(secret) });
+    expect(withTotp.status).toBe(200);
+
+    const withRecovery = await api().post('/api/v1/auth/login').send({ email: 'cash@test.local', password: 'Passw0rd!', totp: enable.body.recoveryCodes[0] });
+    expect(withRecovery.status).toBe(200);
+
+    const reuse = await api().post('/api/v1/auth/login').send({ email: 'cash@test.local', password: 'Passw0rd!', totp: enable.body.recoveryCodes[0] });
+    expect(reuse.status).toBe(401);
+
+    await api().post('/api/v1/auth/2fa/disable').set(auth(withRecovery.body.accessToken)).send({ code: totpCode(secret) });
+  });
+});

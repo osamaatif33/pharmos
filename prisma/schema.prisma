@@ -102,6 +102,18 @@ enum NotificationStatus {
   FAILED
 }
 
+enum ClaimStatus {
+  DRAFT
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+}
+
+enum TransferStatus {
+  COMPLETED
+  CANCELLED
+}
+
 enum LoyaltyType {
   EARN
   REDEEM
@@ -146,6 +158,7 @@ model User {
   deletedAt       DateTime?
 
   refreshTokens RefreshToken[]
+  recoveryCodes RecoveryCode[]
 }
 
 model RefreshToken {
@@ -585,6 +598,7 @@ model Sale {
   delivery Delivery?
   overrides SafetyOverride[]
   controlled ControlledRegisterEntry[]
+  insuranceClaim InsuranceClaim?
 
   @@index([branchId, createdAt])
 }
@@ -759,4 +773,54 @@ model Notification {
   sentAt     DateTime?
   error      String?
   createdAt  DateTime            @default(now())
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model InsuranceClaim {
+  id           String      @id @default(cuid())
+  branchId     String
+  saleId       String      @unique
+  sale         Sale        @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  providerId   String
+  status       ClaimStatus @default(DRAFT)
+  amountMinor  Int
+  copayMinor   Int         @default(0)
+  submittedAt  DateTime?
+  externalRef  String?
+  responseNote String?
+  actorId      String
+  createdAt    DateTime    @default(now())
+}
+
+model StockTransfer {
+  id           String              @id @default(cuid())
+  number       String              @unique
+  fromBranchId String
+  toBranchId   String
+  status       TransferStatus      @default(COMPLETED)
+  note         String?
+  actorId      String
+  createdAt    DateTime            @default(now())
+  items        StockTransferItem[]
+}
+
+model StockTransferItem {
+  id            String        @id @default(cuid())
+  stockTransferId String
+  stockTransfer StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  productId     String
+  batchNo       String
+  expiryDate    DateTime
+  qty           Int
+  unitCostMinor Int           @default(0)
 }
