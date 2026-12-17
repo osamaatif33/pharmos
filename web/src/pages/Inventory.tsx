@@ -24,6 +24,8 @@ export function Inventory() {
   const batches = useApi<any>('/inventory/batches?pageSize=100');
   const movements = useApi<any>('/inventory/movements?pageSize=100');
   const transfers = useApi<any>(tab === 'transfers' ? '/inventory/transfers' : null, [tab]);
+  const branchList = useApi<any>(tab === 'transfers' ? '/branches' : null, [tab]);
+  const branchName = (id: string) => (branchList.data?.items ?? []).find((b: any) => b.id === id)?.name ?? id.slice(-4);
   const [showTransfer, setShowTransfer] = useState(false);
 
   const refreshAll = () => { alerts.reload(); products.reload(); batches.reload(); movements.reload(); };
@@ -140,7 +142,7 @@ export function Inventory() {
           <Table rows={transfers.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
             { key: 'number', label: '#' },
             { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
-            { key: 'route', label: t('common.branch'), render: (r: any) => `${r.fromBranchId.slice(-4)} → ${r.toBranchId.slice(-4)}` },
+            { key: 'route', label: t('common.branch'), render: (r: any) => `${branchName(r.fromBranchId)} → ${branchName(r.toBranchId)}` },
             { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => `${i.batchNo} ×${i.qty}`).join(', ') },
             { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind="ok">{r.status}</Badge> },
           ]} />
