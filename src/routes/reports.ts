@@ -11,8 +11,14 @@ reportsRouter.use(authenticate);
 
 const rangeSchema = z.object({ from: z.string().optional(), to: z.string().optional(), format: z.enum(['json', 'csv', 'pdf']).default('json'), limit: z.coerce.number().max(500).default(50) });
 
+/**
+ * Report date range. A date-only `to` (YYYY-MM-DD, what the date pickers send) means the whole
+ * of that day, so records later the same day are included instead of being cut off at midnight.
+ */
 function bounds(q: { from?: string; to?: string }) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
   const to = q.to ? new Date(q.to) : new Date();
+  if (q.to && dateOnly.test(q.to)) to.setUTCHours(23, 59, 59, 999);
   const from = q.from ? new Date(q.from) : new Date(to.getTime() - 30 * 86_400_000);
   return { from, to };
 }

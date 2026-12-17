@@ -273,6 +273,19 @@ describe('inventory, purchasing and reports', () => {
     expect(pdf.headers['content-type']).toMatch(/application\/pdf/);
   });
 
+  it('includes records from the whole of the "to" day in report ranges', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sale = await api().post('/api/v1/sales').set(auth(state.cashierToken)).send({
+      items: [{ productId: state.para.id, qty: 1 }],
+      payments: [{ method: 'CASH', amountMinor: 2000 }],
+    });
+    expect(sale.status).toBe(201);
+    const res = await api().get(`/api/v1/reports/sales-summary?from=${today}&to=${today}`).set(auth(state.ownerToken));
+    expect(res.status).toBe(200);
+    expect(res.body.rows.length).toBeGreaterThan(0);
+    expect(res.body.rows[0].orders).toBeGreaterThan(0);
+  });
+
   it('exposes the OpenAPI document', async () => {
     const res = await api().get('/api/v1/openapi.json');
     expect(res.status).toBe(200);
