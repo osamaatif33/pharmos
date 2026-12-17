@@ -126,6 +126,19 @@ Full contract: `GET /api/v1/openapi.json`.
 
 Every protected route checks a permission on the server (`src/lib/permissions.ts`), not only in the UI.
 
+
+## Live demo
+
+<https://pharmos-ho9i.onrender.com> runs this repo on Render's free tier with a Neon Postgres
+database. It is a **demo**: sample data only, not for real pharmacy use. The app shows a red DEMO
+banner whenever it runs on Render (`RENDER=true`) or `DEMO_MODE=true`; set `DEMO_MODE=false` on a
+real deployment.
+
+Deploying your own: create a Postgres (Neon/Supabase/RDS), set `DATABASE_URL` plus
+`JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`, then `docker compose up --build` or use the
+`Dockerfile` on any container host. On first boot the entrypoint applies the schema and seeds demo
+data only when the database is empty.
+
 ## Security and privacy
 
 - Passwords hashed with bcrypt. Access tokens 15 minutes; refresh tokens stored hashed, rotated on
