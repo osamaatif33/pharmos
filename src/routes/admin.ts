@@ -133,7 +133,15 @@ export const metaRouter = Router();
 
 metaRouter.get('/health', asyncHandler(async (_req, res) => {
   await prisma.$queryRaw`SELECT 1`;
-  res.json({ status: 'ok', time: new Date().toISOString() });
+  // How many versioned migrations this database has recorded, so a deploy can prove it ran them.
+  let migrations: number | null = null;
+  try {
+    const rows = await prisma.$queryRawUnsafe<{ count: bigint }[]>(
+      `SELECT count(*)::bigint AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`,
+    );
+    migrations = Number(rows[0]?.count ?? 0);
+  } catch { migrations = null; }
+  res.json({ status: 'ok', time: new Date().toISOString(), migrations });
 }));
 
 metaRouter.get('/permissions', asyncHandler(async (_req, res) => {

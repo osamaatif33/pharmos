@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npm run web:build
-    startCommand: npx prisma db push --skip-generate --accept-data-loss && node dist/prisma/seed.js && node dist/src/server.js
+    startCommand: ./docker-entrypoint.sh
     healthCheckPath: /api/v1/meta/health
     envVars:
       - key: NODE_ENV
