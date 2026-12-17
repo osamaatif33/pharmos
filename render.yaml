@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: pharmos
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npm run web:build
+    startCommand: npx prisma db push --skip-generate --accept-data-loss && node dist/prisma/seed.js && node dist/src/server.js
+    healthCheckPath: /api/v1/meta/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pharmos-db
+          property: connectionString
+databases:
+  - name: pharmos-db
+    plan: free
+    databaseName: pharmos
+    user: pharmos

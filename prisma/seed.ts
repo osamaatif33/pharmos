@@ -74,6 +74,11 @@ const PRODUCTS: P[] = [
 ];
 
 async function main() {
+  const existing = await prisma.branch.count().catch(() => 0);
+  if (existing > 0 && process.env.FORCE_SEED !== 'true') {
+    console.log(`Seed skipped: ${existing} branch(es) already exist. Set FORCE_SEED=true to reset.`);
+    return;
+  }
   console.log('Resetting data...');
   await reset();
 
