@@ -319,5 +319,8 @@
   "ret.submit": "Process return",
   "ret.done": "Return saved",
   "ret.none": "No recent sales",
-  "ret.refund": "Refund"
+  "ret.refund": "Refund",
+  "pos.prescription": "Prescription",
+  "pos.pickPrescription": "Select the prescription for this sale",
+  "pos.rxNeeded": "This cart has prescription-only items - pick a verified prescription before paying"
 }

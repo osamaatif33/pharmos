@@ -40,6 +40,8 @@ export function POS() {
   const [held, setHeld] = useState<any[]>([]);
   const [showHeld, setShowHeld] = useState(false);
   const [showReturns, setShowReturns] = useState(false);
+  const [prescriptionId, setPrescriptionId] = useState('');
+  const [rxOptions, setRxOptions] = useState<any[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const totals = useMemo(() => cartTotals(cart, taxInclusive, cartDiscount), [cart, taxInclusive, cartDiscount]);
@@ -109,6 +111,16 @@ export function POS() {
     }
   }
 
+  const hasRx = cart.some((l) => l.isPrescription);
+  useEffect(() => {
+    if (!hasRx) { setRxOptions([]); setPrescriptionId(''); return; }
+    let alive = true;
+    api.get('/prescriptions?status=VERIFIED&pageSize=50')
+      .then((res: any) => { if (alive) setRxOptions(res.items ?? []); })
+      .catch(() => { if (alive) setRxOptions([]); });
+    return () => { alive = false; };
+  }, [hasRx]);
+
   const setQty = (id: string, qty: number) => setCart((prev) => prev.map((l) => l.productId === id ? { ...l, qty: Math.max(1, qty) } : l));
   const removeLine = (id: string) => setCart((prev) => prev.filter((l) => l.productId !== id));
 
@@ -140,6 +152,7 @@ export function POS() {
     const payload = {
       items: cart.map((l) => ({ productId: l.productId, qty: l.qty, discountMinor: l.discountMinor })),
       patientId: patient?.id ?? null,
+      prescriptionId: prescriptionId || null,
       cartDiscountMinor: cartDiscount,
       payments: [{ method, amountMinor: method === 'INSURANCE' ? 0 : Number(tendered || totals.total) }],
       overrides: blocking && overrideReason.trim().length > 2
@@ -151,7 +164,7 @@ export function POS() {
       const res = await api.post('/sales', payload);
       setReceipt(res);
       setPayOpen(false);
-      setCart([]); setCartDiscount(0); setPatient(null); setOverrideReason(''); setTendered(''); setWarnings([]);
+      setCart([]); setCartDiscount(0); setPatient(null); setOverrideReason(''); setTendered(''); setWarnings([]); setPrescriptionId('');
       toast.push(`${res.sale.number} · ${money(res.sale.totalMinor)}`, 'success');
     } catch (e: any) {
       if (e instanceof ApiError && e.code === 'NETWORK') {
@@ -275,6 +288,19 @@ export function POS() {
                 </div>
               ))}
 
+              {hasRx && (
+                <Field label={t('pos.prescription')}>
+                  <select value={prescriptionId} onChange={(e) => setPrescriptionId(e.target.value)}>
+                    <option value="">{t('pos.pickPrescription')}</option>
+                    {rxOptions.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.rxNumber} · {r.patient?.fullName ?? ''} · {(r.items ?? []).map((i: any) => productName(i.product, lang)).join(', ')}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+
               <div className="form-grid">
                 <Field label={t('common.discount')}>
                   <input inputMode="numeric" value={(cartDiscount / 100).toString()} onChange={(e) => setCartDiscount(Math.round(Number(e.target.value || 0) * 100))} />
@@ -287,9 +313,10 @@ export function POS() {
                 <div className="row"><span>{t('common.tax')} ({(cfg.taxLabel ?? 'VAT')})</span><span>{money(totals.tax)}</span></div>
                 <div className="row grand"><span>{t('common.total')}</span><span>{money(totals.total)}</span></div>
               </div>
-              <button className="btn-primary btn-block" onClick={() => { setTendered((totals.total / 100).toFixed(2)); setPayOpen(true); }}>
+              <button className="btn-primary btn-block" disabled={hasRx && !prescriptionId} onClick={() => { setTendered((totals.total / 100).toFixed(2)); setPayOpen(true); }}>
                 {t('pos.checkout')} · {money(totals.total)}
               </button>
+              {hasRx && !prescriptionId && <div className="small" style={{ color: 'var(--danger)' }}>{t('pos.rxNeeded')}</div>}
             </div>
           )}
         </Card>
