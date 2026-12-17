@@ -306,5 +306,18 @@
   "ins.st.PENDING": "Pending",
   "ins.st.SUBMITTED": "Submitted",
   "ins.st.ACCEPTED": "Accepted",
-  "ins.st.REJECTED": "Rejected"
+  "ins.st.REJECTED": "Rejected",
+  "ret.title": "Returns",
+  "ret.recent": "Recent sales",
+  "ret.open": "Return",
+  "ret.item": "Item",
+  "ret.available": "Available to return",
+  "ret.qty": "Return qty",
+  "ret.reason": "Return reason",
+  "ret.method": "Refund method",
+  "ret.restock": "Restock the item",
+  "ret.submit": "Process return",
+  "ret.done": "Return saved",
+  "ret.none": "No recent sales",
+  "ret.refund": "Refund"
 }

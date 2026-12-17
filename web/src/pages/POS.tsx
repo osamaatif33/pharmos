@@ -39,6 +39,7 @@ export function POS() {
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState<any[]>([]);
   const [showHeld, setShowHeld] = useState(false);
+  const [showReturns, setShowReturns] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const totals = useMemo(() => cartTotals(cart, taxInclusive, cartDiscount), [cart, taxInclusive, cartDiscount]);
@@ -176,6 +177,7 @@ export function POS() {
         <div className="btn-row">
           <button className="btn-sm" onClick={openHeld}>{t('pos.held')} ({held.length})</button>
           <button className="btn-sm" onClick={holdCart} disabled={!cart.length}>{t('pos.hold')}</button>
+          {can('pos.refund') && <button className="btn-sm" onClick={() => setShowReturns(true)}>{t('ret.title')}</button>}
         </div>
       </div>
 
@@ -361,6 +363,8 @@ export function POS() {
         </Modal>
       )}
 
+      {showReturns && <ReturnsModal onClose={() => setShowReturns(false)} />}
+
       {showHeld && (
         <Modal title={t('pos.held')} onClose={() => setShowHeld(false)}>
           {held.length === 0 ? <Empty text={t('common.empty')} /> : held.map((h) => (
@@ -372,5 +376,122 @@ export function POS() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Returns against a recent sale: pick the sale, the quantities, the reason, then refund. */
+function ReturnsModal({ onClose }: { onClose: () => void }) {
+  const { t, lang } = useI18n();
+  const money = useMoneyFmt();
+  const toast = useToast();
+  const [sales, setSales] = useState<any[]>([]);
+  const [sale, setSale] = useState<any | null>(null);
+  const [qtys, setQtys] = useState<Record<string, number>>({});
+  const [reason, setReason] = useState('');
+  const [method, setMethod] = useState<'CASH' | 'CARD' | 'WALLET'>('CASH');
+  const [restock, setRestock] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const loadSales = useCallback(async () => {
+    try {
+      const res = await api.get('/sales?pageSize=10');
+      setSales(res.items ?? []);
+    } catch (e: any) { toast.push(e.message ?? t('common.error'), 'error'); }
+  }, [toast, t]);
+
+  useEffect(() => { loadSales(); }, [loadSales]);
+
+  async function openSale(s: any) {
+    try {
+      const detail = await api.get(`/sales/${s.id}`);
+      setSale(detail);
+      const init: Record<string, number> = {};
+      for (const it of detail.items ?? []) init[it.id] = 0;
+      setQtys(init);
+    } catch (e: any) { toast.push(e.message ?? t('common.error'), 'error'); }
+  }
+
+  const refund = (sale?.items ?? []).reduce((sum: number, it: any) => {
+    const q = qtys[it.id] ?? 0;
+    return sum + (q > 0 ? Math.round(it.lineTotalMinor / it.qty) * q : 0);
+  }, 0);
+
+  async function submit() {
+    const items = Object.entries(qtys).filter(([, q]) => q > 0).map(([saleItemId, qty]) => ({ saleItemId, qty }));
+    if (!items.length || reason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      const res = await api.post(`/sales/${sale.id}/returns`, { items, reason: reason.trim(), refundMethod: method, restock });
+      toast.push(`${t('ret.done')} · ${money(res.refundMinor)}`, 'success');
+      setSale(null); setReason(''); setQtys({});
+      await loadSales();
+    } catch (e: any) {
+      toast.push(e.message ?? t('common.error'), 'error');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal
+      wide
+      title={sale ? `${t('ret.title')} · ${sale.number}` : t('ret.title')}
+      onClose={onClose}
+      footer={sale ? (
+        <>
+          <button onClick={() => { setSale(null); setQtys({}); setReason(''); }}>{t('common.cancel')}</button>
+          <button className="btn-primary" onClick={submit} disabled={busy || refund <= 0 || reason.trim().length < 3}>
+            {busy ? t('common.saving') : `${t('ret.submit')} · ${money(refund)}`}
+          </button>
+        </>
+      ) : <button onClick={onClose}>{t('common.close')}</button>}
+    >
+      {!sale && (
+        <div className="stack">
+          <div className="small muted">{t('ret.recent')}</div>
+          {sales.length === 0 && <Empty text={t('ret.none')} />}
+          {sales.map((s) => (
+            <div key={s.id} className="row-between" style={{ borderBottom: '1px solid var(--line, #e5e7eb)', padding: '.4rem 0' }}>
+              <div>
+                <strong>{s.number}</strong>
+                <div className="small muted">{String(s.createdAt).slice(0, 10)} · {money(s.totalMinor)}</div>
+              </div>
+              <button className="btn-sm" onClick={() => openSale(s)} disabled={s.status === 'VOIDED'}>{t('ret.open')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {sale && (
+        <div className="stack">
+          {(sale.items ?? []).map((it: any) => {
+            const remaining = it.qty - (it.returnedQty ?? 0);
+            return (
+              <div key={it.id} className="row-between">
+                <div>
+                  <strong>{it.nameSnapshot}</strong>
+                  <div className="small muted">{t('ret.available')}: {remaining} · {money(it.lineTotalMinor)}</div>
+                </div>
+                <input
+                  className="qty-input"
+                  inputMode="numeric"
+                  value={qtys[it.id] ?? 0}
+                  onChange={(e) => setQtys((prev) => ({ ...prev, [it.id]: Math.max(0, Math.min(remaining, Number(e.target.value) || 0)) }))}
+                  aria-label={t('ret.qty')}
+                />
+              </div>
+            );
+          })}
+          <Field label={t('ret.reason')}><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('ret.reason')} /></Field>
+          <Field label={t('ret.method')}>
+            <select value={method} onChange={(e) => setMethod(e.target.value as any)}>
+              <option value="CASH">{t('pos.cash')}</option>
+              <option value="CARD">{t('pos.card')}</option>
+              <option value="WALLET">{t('pos.wallet')}</option>
+            </select>
+          </Field>
+          <label className="small" style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+            <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} /> {t('ret.restock')}
+          </label>
+        </div>
+      )}
+    </Modal>
   );
 }

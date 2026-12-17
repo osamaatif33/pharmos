@@ -306,5 +306,18 @@
   "ins.st.PENDING": "قيد الانتظار",
   "ins.st.SUBMITTED": "تم التقديم",
   "ins.st.ACCEPTED": "مقبولة",
-  "ins.st.REJECTED": "مرفوضة"
+  "ins.st.REJECTED": "مرفوضة",
+  "ret.title": "المرتجعات",
+  "ret.recent": "آخر المبيعات",
+  "ret.open": "مرتجع",
+  "ret.item": "الصنف",
+  "ret.available": "المتاح للإرجاع",
+  "ret.qty": "الكمية المرتجعة",
+  "ret.reason": "سبب الإرجاع",
+  "ret.method": "طريقة رد المبلغ",
+  "ret.restock": "إرجاع الصنف للمخزون",
+  "ret.submit": "تنفيذ المرتجع",
+  "ret.done": "تم المرتجع",
+  "ret.none": "لا توجد مبيعات مؤخرًا",
+  "ret.refund": "المبلغ المردود"
 }
