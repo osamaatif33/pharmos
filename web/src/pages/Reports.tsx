@@ -6,27 +6,27 @@ import { daysAgoISO, dateShort, todayISO } from '../format';
 
 const REPORTS = [
   { id: 'sales-summary', label: 'reports.sales', params: 'groupBy=day', cols: [
-    { key: 'date', label: 'Date' }, { key: 'orders', label: 'Orders', num: true },
-    { key: 'revenueMinor', label: 'Revenue', num: true, money: true }, { key: 'taxMinor', label: 'Tax', num: true, money: true },
-    { key: 'costMinor', label: 'Cost', num: true, money: true }, { key: 'profitMinor', label: 'Profit', num: true, money: true }] },
+    { key: 'date', label: 'repcol.date' }, { key: 'orders', label: 'repcol.orders', num: true },
+    { key: 'revenueMinor', label: 'repcol.revenue', num: true, money: true }, { key: 'taxMinor', label: 'repcol.tax', num: true, money: true },
+    { key: 'costMinor', label: 'repcol.cost', num: true, money: true }, { key: 'profitMinor', label: 'repcol.profit', num: true, money: true }] },
   { id: 'top-movers', label: 'reports.top', params: 'limit=20', cols: [
-    { key: 'product', label: 'Product' }, { key: 'sku', label: 'SKU' }, { key: 'qty', label: 'Units', num: true },
-    { key: 'revenueMinor', label: 'Revenue', num: true, money: true }, { key: 'marginMinor', label: 'Margin', num: true, money: true }] },
+    { key: 'product', label: 'repcol.product' }, { key: 'sku', label: 'repcol.sku' }, { key: 'qty', label: 'repcol.units', num: true },
+    { key: 'revenueMinor', label: 'repcol.revenue', num: true, money: true }, { key: 'marginMinor', label: 'repcol.margin', num: true, money: true }] },
   { id: 'slow-movers', label: 'reports.slow', params: 'days=90&limit=20', cols: [
-    { key: 'product', label: 'Product' }, { key: 'sku', label: 'SKU' }, { key: 'qtySold', label: 'Sold', num: true }, { key: 'onHand', label: 'On hand', num: true }] },
+    { key: 'product', label: 'repcol.product' }, { key: 'sku', label: 'repcol.sku' }, { key: 'qtySold', label: 'repcol.sold', num: true }, { key: 'onHand', label: 'repcol.onHand', num: true }] },
   { id: 'stock-valuation', label: 'reports.valuation', params: '', cols: [
-    { key: 'product', label: 'Product' }, { key: 'batchNo', label: 'Batch' }, { key: 'expiry', label: 'Expiry' },
-    { key: 'qty', label: 'Qty', num: true }, { key: 'costValueMinor', label: 'Cost value', num: true, money: true }, { key: 'retailValueMinor', label: 'Retail value', num: true, money: true }] },
+    { key: 'product', label: 'repcol.product' }, { key: 'batchNo', label: 'repcol.batchNo' }, { key: 'expiry', label: 'repcol.expiry' },
+    { key: 'qty', label: 'repcol.qty', num: true }, { key: 'costValueMinor', label: 'repcol.costValue', num: true, money: true }, { key: 'retailValueMinor', label: 'repcol.retailValue', num: true, money: true }] },
   { id: 'expiry-loss', label: 'reports.expiry', params: '', cols: [
-    { key: 'date', label: 'Date' }, { key: 'product', label: 'Product' }, { key: 'qty', label: 'Qty', num: true }, { key: 'reason', label: 'Reason' }, { key: 'lossMinor', label: 'Loss', num: true, money: true }] },
+    { key: 'date', label: 'repcol.date' }, { key: 'product', label: 'repcol.product' }, { key: 'qty', label: 'repcol.qty', num: true }, { key: 'reason', label: 'repcol.reason' }, { key: 'lossMinor', label: 'repcol.loss', num: true, money: true }] },
   { id: 'cashiers', label: 'reports.cashiers', params: '', cols: [
-    { key: 'cashier', label: 'Cashier' }, { key: 'orders', label: 'Orders', num: true }, { key: 'revenueMinor', label: 'Revenue', num: true, money: true }, { key: 'avgBasketMinor', label: 'Avg basket', num: true, money: true }] },
+    { key: 'cashier', label: 'repcol.cashier' }, { key: 'orders', label: 'repcol.orders', num: true }, { key: 'revenueMinor', label: 'repcol.revenue', num: true, money: true }, { key: 'avgBasketMinor', label: 'repcol.avgBasket', num: true, money: true }] },
   { id: 'tax', label: 'reports.tax', params: '', cols: [
-    { key: 'rate', label: 'Rate' }, { key: 'netMinor', label: 'Net', num: true, money: true }, { key: 'taxMinor', label: 'Tax', num: true, money: true }, { key: 'grossMinor', label: 'Gross', num: true, money: true }] },
+    { key: 'rate', label: 'repcol.rate' }, { key: 'netMinor', label: 'repcol.net', num: true, money: true }, { key: 'taxMinor', label: 'repcol.tax', num: true, money: true }, { key: 'grossMinor', label: 'repcol.gross', num: true, money: true }] },
   { id: 'insurance-claims', label: 'reports.insurance', params: '', cols: [
-    { key: 'provider', label: 'Provider' }, { key: 'claims', label: 'Claims', num: true }, { key: 'coveredMinor', label: 'Covered', num: true, money: true }, { key: 'copayMinor', label: 'Co-pay', num: true, money: true }] },
+    { key: 'provider', label: 'repcol.provider' }, { key: 'claims', label: 'repcol.claims', num: true }, { key: 'coveredMinor', label: 'repcol.covered', num: true, money: true }, { key: 'copayMinor', label: 'repcol.copay', num: true, money: true }] },
   { id: 'controlled-register', label: 'reports.controlled', params: '', cols: [
-    { key: 'date', label: 'Date' }, { key: 'product', label: 'Product' }, { key: 'type', label: 'Type' }, { key: 'in', label: 'In', num: true }, { key: 'out', label: 'Out', num: true }, { key: 'balance', label: 'Balance', num: true }, { key: 'rxNumber', label: 'Rx' }] },
+    { key: 'date', label: 'repcol.date' }, { key: 'product', label: 'repcol.product' }, { key: 'type', label: 'repcol.type' }, { key: 'in', label: 'repcol.in', num: true }, { key: 'out', label: 'repcol.out', num: true }, { key: 'balance', label: 'repcol.balance', num: true }, { key: 'rxNumber', label: 'repcol.rx' }] },
 ];
 
 export function Reports() {
@@ -57,12 +57,12 @@ export function Reports() {
         </div>
         {data.data?.totals && (
           <div className="grid cols-3" style={{ marginBottom: '.8rem' }}>
-            <div className="small muted">Cost: <strong>{money(data.data.totals.costValueMinor)}</strong></div>
-            <div className="small muted">Retail: <strong>{money(data.data.totals.retailValueMinor)}</strong></div>
-            <div className="small muted">Margin: <strong>{money(data.data.totals.potentialMarginMinor)}</strong></div>
+            <div className="small muted">{t('reports.totalsCost')}: <strong>{money(data.data.totals.costValueMinor)}</strong></div>
+            <div className="small muted">{t('reports.totalsRetail')}: <strong>{money(data.data.totals.retailValueMinor)}</strong></div>
+            <div className="small muted">{t('reports.totalsMargin')}: <strong>{money(data.data.totals.potentialMarginMinor)}</strong></div>
           </div>
         )}
-        <Table rows={data.data?.rows ?? []} empty={t('common.empty')} columns={active.cols.map((c: any) => ({ ...c, render: c.money ? (r: any) => money(r[c.key]) : undefined }))} />
+        <Table rows={data.data?.rows ?? []} empty={t('common.empty')} columns={active.cols.map((c: any) => ({ ...c, label: t(c.label), render: c.money ? (r: any) => money(r[c.key]) : undefined }))} />
       </Card>
       {active.id === 'insurance-claims' && <ClaimsPanel />}
     </>

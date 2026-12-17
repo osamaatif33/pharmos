@@ -1,0 +1,36 @@
+import puppeteer from 'puppeteer';
+const WEB = 'https://pharmos-ho9i.onrender.com';
+const b = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 1000 });
+p.setDefaultNavigationTimeout(90000);
+await p.goto(WEB + '/', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 1200));
+await p.evaluate(() => { const i = document.querySelectorAll('input'); i[0].value='owner@pharmos.app'; i[0].dispatchEvent(new Event('input',{bubbles:true})); i[1].value='Owner#12345'; i[1].dispatchEvent(new Event('input',{bubbles:true})); });
+await p.click('button.btn-primary');
+await new Promise(r => setTimeout(r, 5000));
+await p.goto(WEB + '/reports', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 2500));
+await p.evaluate(() => { const t=[...document.querySelectorAll('.tab')].find(e=>e.textContent.trim()==='مطالبات التأمين'); if(t) t.click(); });
+await new Promise(r => setTimeout(r, 3000));
+const cards = await p.evaluate(() => [...document.querySelectorAll('.card')].map(c => c.innerText.replace(/\n+/g,' | ').slice(0,260)));
+console.log('CLAIMS CARDS:', JSON.stringify(cards.slice(0,3)));
+await p.screenshot({ path: '/downloads/live-12-claims-ar.png', fullPage: true });
+await p.goto(WEB + '/settings', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 2500));
+await p.screenshot({ path: '/downloads/live-13-settings-ar.png', fullPage: true });
+const latin = await p.evaluate(() => {
+  const out=[]; const latin=/[A-Za-z]{3,}/;
+  const skip=/@|SKU|EGP|VAT|PDF|CSV|TZ|2FA|yyyy|dd\/MM|Africa\/Cairo|pharmos\.app|EUR|INR|JPY|KES|SAR|AED|GBP|USD|MAIN|OK|OWNER|PHARMACIST|CASHIER|INVENTORY_CLERK|English/;
+  document.querySelectorAll('.card,label,th,td,p,h1,h2,h3,button,.small,span,option,strong,div').forEach(el=>{
+    if(el.childElementCount>0) return;
+    const t=(el.textContent||'').trim();
+    if(!t||t.length<3||!latin.test(t)||skip.test(t)) return; out.push(t.slice(0,60));
+  });
+  return [...new Set(out)];
+});
+console.log('SETTINGS LATIN:', JSON.stringify(latin));
+await p.goto(WEB + '/prescriptions', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 2500));
+console.log('RX STATUSES:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('option')].map(o=>o.textContent.trim()).slice(0,10))));
+await b.close();
