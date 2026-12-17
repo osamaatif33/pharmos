@@ -1,0 +1,762 @@
+// PharmOS - pharmacy management system
+// Amounts are integers in minor currency units (see Settings: currencyExponent).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  PHARMACIST
+  CASHIER
+  INVENTORY_CLERK
+}
+
+enum MovementType {
+  RECEIPT
+  SALE
+  SALE_RETURN
+  ADJUSTMENT
+  WRITE_OFF
+  SUPPLIER_RETURN
+  TRANSFER_OUT
+  TRANSFER_IN
+  STOCK_COUNT
+}
+
+enum SaleStatus {
+  COMPLETED
+  VOIDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  WALLET
+  INSURANCE
+  TRANSFER
+  OTHER
+}
+
+enum DeliveryStatus {
+  PENDING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum RxStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  VERIFIED
+  PARTIALLY_DISPENSED
+  DISPENSED
+  CANCELLED
+  EXPIRED
+}
+
+enum PoStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum StockCountStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum Severity {
+  MINOR
+  MODERATE
+  MAJOR
+  CONTRAINDICATED
+}
+
+enum ControlledEntryType {
+  RECEIPT
+  DISPENSE
+  RETURN
+  ADJUSTMENT
+  WRITE_OFF
+}
+
+enum NotificationChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum LoyaltyType {
+  EARN
+  REDEEM
+  ADJUST
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  address   String?
+  phone     String?
+  timezone  String   @default("UTC")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users      User[]
+  batches    Batch[]
+  sales      Sale[]
+  settings   Setting[]
+  products   Product[]
+  patients   Patient[]
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  fullName        String
+  role            Role     @default(CASHIER)
+  phone           String?
+  locale          String   @default("en")
+  branchId        String?
+  branch          Branch?  @relation(fields: [branchId], references: [id])
+  isActive        Boolean  @default(true)
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret String?
+  failedLogins    Int      @default(0)
+  lockedUntil     DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime @default(now())
+  deletedAt       DateTime?
+
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  branchId  String?
+  branch    Branch?  @relation(fields: [branchId], references: [id])
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@unique([branchId, key])
+}
+
+model CountryProfile {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  currency        String
+  currencyExponent Int     @default(2)
+  currencySymbol  String
+  taxRatePct      Float    @default(0)
+  taxInclusive    Boolean  @default(false)
+  dateFormat      String   @default("yyyy-MM-dd")
+  locale          String   @default("en")
+  timezone        String   @default("UTC")
+  paymentMethods  Json
+  rxValidityDays  Int      @default(30)
+  retentionDays   Int      @default(1825)
+  requiresRxForControlled Boolean @default(true)
+  notes           String?
+  isBuiltIn       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  branchId   String?
+  actorId    String?
+  actorName  String?
+  actorRole  String?
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Category {
+  id       String  @id @default(cuid())
+  branchId String?
+  nameEn   String
+  nameAr   String?
+  parentId String?
+  products Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  branchId         String?
+  branch           Branch?  @relation(fields: [branchId], references: [id])
+  sku              String
+  barcode          String?
+  nameEn           String
+  nameAr           String?
+  activeIngredient String?
+  drugClass        String?
+  form             String?
+  strength         String?
+  unitsPerPack     Int      @default(1)
+  unitLabel        String   @default("unit")
+  isPrescription   Boolean  @default(false)
+  isControlled     Boolean  @default(false)
+  controlledSchedule String?
+  taxRatePct       Float?
+  costMinor        Int      @default(0)
+  priceMinor       Int      @default(0)
+  minStockLevel    Int      @default(0)
+  reorderQty       Int      @default(0)
+  categoryId       String?
+  category         Category? @relation(fields: [categoryId], references: [id])
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  batches       Batch[]
+  saleItems     SaleItem[]
+  movements     StockMovement[]
+  rxItems       PrescriptionItem[]
+  poItems       PurchaseOrderItem[]
+  receiptItems  GoodsReceiptItem[]
+  controlled    ControlledRegisterEntry[]
+  countLines    StockCountLine[]
+
+  @@unique([sku])
+  @@index([barcode])
+  @@index([nameEn])
+}
+
+model Batch {
+  id          String   @id @default(cuid())
+  branchId    String
+  branch      Branch   @relation(fields: [branchId], references: [id])
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  batchNo     String
+  expiryDate  DateTime
+  qtyOnHand   Int      @default(0)
+  costMinor   Int      @default(0)
+  supplierId  String?
+  receivedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  allocations SaleItemBatch[]
+  movements   StockMovement[]
+
+  @@unique([branchId, productId, batchNo, expiryDate])
+  @@index([branchId, productId, expiryDate])
+}
+
+model StockMovement {
+  id            String       @id @default(cuid())
+  branchId      String
+  productId     String
+  product       Product      @relation(fields: [productId], references: [id])
+  batchId       String?
+  batch         Batch?       @relation(fields: [batchId], references: [id])
+  type          MovementType
+  qtyDelta      Int
+  balanceAfter  Int
+  unitCostMinor Int?
+  reason        String?
+  refType       String?
+  refId         String?
+  actorId       String?
+  createdAt     DateTime     @default(now())
+
+  @@index([branchId, productId, createdAt])
+}
+
+model StockCount {
+  id          String           @id @default(cuid())
+  branchId    String
+  status      StockCountStatus @default(OPEN)
+  startedById String
+  closedAt    DateTime?
+  notes       String?
+  createdAt   DateTime         @default(now())
+  lines       StockCountLine[]
+}
+
+model StockCountLine {
+  id         String    @id @default(cuid())
+  stockCountId String
+  stockCount StockCount @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  batchId    String?
+  systemQty  Int
+  countedQty Int
+  variance   Int
+}
+
+model Supplier {
+  id              String   @id @default(cuid())
+  branchId        String
+  name            String
+  phone           String?
+  email           String?
+  taxId           String?
+  address         String?
+  paymentTermsDays Int     @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
+
+model PurchaseOrder {
+  id           String   @id @default(cuid())
+  branchId     String
+  supplierId   String
+  number       String   @unique
+  status       PoStatus @default(DRAFT)
+  orderedAt    DateTime?
+  expectedAt   DateTime?
+  notes        String?
+  subtotalMinor Int     @default(0)
+  taxMinor     Int      @default(0)
+  totalMinor   Int      @default(0)
+  currency     String   @default("EGP")
+  createdById  String
+  createdAt    DateTime @default(now())
+  items        PurchaseOrderItem[]
+  receipts     GoodsReceipt[]
+}
+
+model PurchaseOrderItem {
+  id            String  @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  qty           Int
+  receivedQty   Int     @default(0)
+  unitCostMinor Int
+  taxPct        Float   @default(0)
+}
+
+model GoodsReceipt {
+  id            String   @id @default(cuid())
+  branchId      String
+  supplierId    String
+  purchaseOrderId String?
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  number        String   @unique
+  invoiceNo     String?
+  invoiceTotalMinor Int?
+  receivedAt    DateTime @default(now())
+  receivedById  String
+  items         GoodsReceiptItem[]
+}
+
+model GoodsReceiptItem {
+  id             String   @id @default(cuid())
+  goodsReceiptId String
+  goodsReceipt   GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItemId String?
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id])
+  batchNo        String
+  expiryDate     DateTime
+  qty            Int
+  unitCostMinor  Int
+  taxPct         Float    @default(0)
+}
+
+model SupplierPayment {
+  id          String   @id @default(cuid())
+  branchId    String
+  supplierId  String
+  amountMinor Int
+  method      PaymentMethod @default(CASH)
+  reference   String?
+  paidAt      DateTime @default(now())
+  actorId     String
+}
+
+model SupplierReturn {
+  id          String   @id @default(cuid())
+  branchId    String
+  supplierId  String
+  batchId     String
+  productId   String
+  qty         Int
+  reason      String
+  amountMinor Int      @default(0)
+  actorId     String
+  createdAt   DateTime @default(now())
+}
+
+model Patient {
+  id            String    @id @default(cuid())
+  branchId      String
+  branch        Branch    @relation(fields: [branchId], references: [id])
+  code          String
+  fullName      String
+  phone         String?
+  email         String?
+  dateOfBirth   DateTime?
+  gender        String?
+  address       String?
+  notes         String?
+  loyaltyPoints Int       @default(0)
+  consentMarketing      Boolean @default(false)
+  consentDataProcessing Boolean @default(false)
+  consentAt     DateTime?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+
+  allergies  PatientAllergy[]
+  chronic    PatientChronicMed[]
+  sales      Sale[]
+  rx         Prescription[]
+  loyalty    LoyaltyTransaction[]
+
+  @@unique([branchId, code])
+  @@index([phone])
+}
+
+model PatientAllergy {
+  id        String  @id @default(cuid())
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  substance String
+  reaction  String?
+  severity  Severity @default(MODERATE)
+  createdAt DateTime @default(now())
+}
+
+model PatientChronicMed {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  productId   String?
+  nameText    String
+  dose        String?
+  refillDueAt DateTime?
+  remindersEnabled Boolean @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model LoyaltyTransaction {
+  id        String      @id @default(cuid())
+  patientId String
+  patient   Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  points    Int
+  type      LoyaltyType
+  refType   String?
+  refId     String?
+  createdAt DateTime    @default(now())
+}
+
+model Doctor {
+  id         String   @id @default(cuid())
+  branchId   String
+  name       String
+  licenseNo  String?
+  phone      String?
+  clinic     String?
+  createdAt  DateTime @default(now())
+}
+
+model Prescription {
+  id            String   @id @default(cuid())
+  branchId      String
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  doctorId      String?
+  rxNumber      String
+  issuedAt      DateTime @default(now())
+  expiresAt     DateTime?
+  status        RxStatus @default(PENDING_VERIFICATION)
+  refillsAllowed Int     @default(0)
+  refillsUsed   Int      @default(0)
+  verifiedById  String?
+  verifiedAt    DateTime?
+  imageUrl      String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  items         PrescriptionItem[]
+  events        PrescriptionEvent[]
+  sales         Sale[]
+
+  @@unique([branchId, rxNumber])
+}
+
+model PrescriptionItem {
+  id             String @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  prescribedQty  Int
+  dispensedQty   Int    @default(0)
+  doseInstructions String?
+  isControlled   Boolean @default(false)
+}
+
+model PrescriptionEvent {
+  id             String @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  status         RxStatus
+  actorId        String?
+  note           String?
+  createdAt      DateTime @default(now())
+}
+
+model InsuranceProvider {
+  id          String  @id @default(cuid())
+  branchId    String
+  name        String
+  copayPct    Float   @default(0)
+  contractNo  String?
+  isActive    Boolean @default(true)
+}
+
+model Sale {
+  id            String     @id @default(cuid())
+  branchId      String
+  branch        Branch     @relation(fields: [branchId], references: [id])
+  number        String     @unique
+  cashierId     String
+  patientId     String?
+  patient       Patient?   @relation(fields: [patientId], references: [id])
+  prescriptionId String?
+  prescription  Prescription? @relation(fields: [prescriptionId], references: [id])
+  insuranceProviderId String?
+  status        SaleStatus @default(COMPLETED)
+  subtotalMinor Int        @default(0)
+  discountMinor Int        @default(0)
+  taxMinor      Int        @default(0)
+  totalMinor    Int        @default(0)
+  insuranceCoveredMinor Int @default(0)
+  patientCopayMinor Int    @default(0)
+  costMinor     Int        @default(0)
+  currency      String     @default("EGP")
+  taxInclusive  Boolean    @default(false)
+  notes         String?
+  voidedAt      DateTime?
+  voidReason    String?
+  createdAt     DateTime   @default(now())
+
+  items    SaleItem[]
+  payments Payment[]
+  returns  SaleReturn[]
+  delivery Delivery?
+  overrides SafetyOverride[]
+  controlled ControlledRegisterEntry[]
+
+  @@index([branchId, createdAt])
+}
+
+model SaleItem {
+  id            String  @id @default(cuid())
+  saleId        String
+  sale          Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  nameSnapshot  String
+  qty           Int
+  unitPriceMinor Int
+  discountMinor Int     @default(0)
+  taxPct        Float   @default(0)
+  taxMinor      Int     @default(0)
+  lineTotalMinor Int
+  unitCostMinor Int     @default(0)
+  returnedQty   Int     @default(0)
+  allocations   SaleItemBatch[]
+}
+
+model SaleItemBatch {
+  id         String @id @default(cuid())
+  saleItemId String
+  saleItem   SaleItem @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
+  batchId    String
+  batch      Batch  @relation(fields: [batchId], references: [id])
+  qty        Int
+  unitCostMinor Int @default(0)
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  saleId    String
+  sale      Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  method    PaymentMethod
+  amountMinor Int
+  reference String?
+  createdAt DateTime      @default(now())
+}
+
+model SaleReturn {
+  id           String   @id @default(cuid())
+  branchId     String
+  saleId       String
+  sale         Sale     @relation(fields: [saleId], references: [id])
+  number       String   @unique
+  reason       String
+  refundMinor  Int
+  refundMethod PaymentMethod @default(CASH)
+  restock      Boolean  @default(true)
+  actorId      String
+  createdAt    DateTime @default(now())
+  items        SaleReturnItem[]
+}
+
+model SaleReturnItem {
+  id         String @id @default(cuid())
+  saleReturnId String
+  saleReturn SaleReturn @relation(fields: [saleReturnId], references: [id], onDelete: Cascade)
+  saleItemId String
+  qty        Int
+  amountMinor Int
+  batchId    String?
+  restocked  Boolean @default(true)
+}
+
+model HeldCart {
+  id        String   @id @default(cuid())
+  branchId  String
+  cashierId String
+  label     String
+  payload   Json
+  createdAt DateTime @default(now())
+}
+
+model CashSession {
+  id                String    @id @default(cuid())
+  branchId          String
+  cashierId         String
+  openedAt          DateTime  @default(now())
+  closedAt          DateTime?
+  openingFloatMinor Int       @default(0)
+  expectedCashMinor Int?
+  countedCashMinor  Int?
+  varianceMinor     Int?
+  notes             String?
+}
+
+model Delivery {
+  id        String         @id @default(cuid())
+  saleId    String         @unique
+  sale      Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  address   String
+  phone     String?
+  feeMinor  Int            @default(0)
+  courier   String?
+  status    DeliveryStatus @default(PENDING)
+  notes     String?
+  updatedAt DateTime       @updatedAt
+}
+
+model InteractionRule {
+  id          String   @id @default(cuid())
+  ingredientA String
+  ingredientB String
+  severity    Severity
+  description String
+  source      String?
+}
+
+model AllergyClassRule {
+  id          String   @id @default(cuid())
+  allergen    String
+  matches     String
+  matchType   String   @default("class")
+  severity    Severity
+  description String
+}
+
+model MaxDoseRule {
+  id           String  @id @default(cuid())
+  ingredient   String
+  maxDailyDose Float
+  unit         String
+  notes        String?
+}
+
+model SafetyOverride {
+  id        String   @id @default(cuid())
+  saleId    String?
+  sale      Sale?    @relation(fields: [saleId], references: [id])
+  prescriptionId String?
+  warningType String
+  warningCode String
+  message   String
+  reason    String
+  approvedById String
+  createdAt DateTime @default(now())
+}
+
+model ControlledRegisterEntry {
+  id           String   @id @default(cuid())
+  branchId     String
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  entryType    ControlledEntryType
+  qtyIn        Int      @default(0)
+  qtyOut       Int      @default(0)
+  balanceAfter Int
+  rxNumber     String?
+  patientId    String?
+  saleId       String?
+  sale         Sale?    @relation(fields: [saleId], references: [id])
+  actorId      String
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([branchId, productId, createdAt])
+}
+
+model Notification {
+  id         String              @id @default(cuid())
+  branchId   String
+  channel    NotificationChannel
+  toAddress  String
+  template   String
+  payload    Json
+  status     NotificationStatus  @default(QUEUED)
+  providerId String?
+  sentAt     DateTime?
+  error      String?
+  createdAt  DateTime            @default(now())
+}

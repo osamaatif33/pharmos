@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pharm
+          POSTGRES_PASSWORD: pharm
+          POSTGRES_DB: pharmos_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://pharm:pharm@localhost:5432/pharmos_test?schema=public
+      DATABASE_URL_TEST: postgresql://pharm:pharm@localhost:5432/pharmos_test?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Type-check server
+        run: npx tsc --noEmit
+      - name: Type-check web
+        run: npx tsc --noEmit -p web/tsconfig.json
+      - name: Unit + integration tests
+        run: npm test
+      - name: Build server
+        run: npm run build
+      - name: Build web
+        run: npm run web:build
