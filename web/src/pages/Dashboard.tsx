@@ -2,7 +2,7 @@ import React from 'react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../auth';
 import { Card, Stat, Table, useApi, useMoneyFmt, Badge, Empty } from '../components/ui';
-import { dateTime, todayISO, daysAgoISO } from '../format';
+import { dateTime, todayISO, daysAgoISO, productName } from '../format';
 
 export function Dashboard() {
   const { t, lang } = useI18n();
@@ -50,7 +50,7 @@ export function Dashboard() {
         <Card title={t('inv.lowStock')}>
           {alerts.data?.lowStock?.length ? (
             <Table rows={alerts.data.lowStock.slice(0, 8)} keyOf={(r: any) => r.id} columns={[
-              { key: 'nameEn', label: t('inv.product') },
+              { key: 'nameEn', label: t('inv.product'), render: (r: any) => productName(r, lang) },
               { key: 'onHand', label: t('inv.onHand'), num: true },
               { key: 'minStockLevel', label: t('inv.minLevel'), num: true },
               { key: 'suggestedReorder', label: t('inv.reorder'), num: true },
@@ -60,7 +60,7 @@ export function Dashboard() {
         <Card title={t('inv.expiring')}>
           {(alerts.data?.nearExpiry?.['30d'] ?? []).length ? (
             <Table rows={alerts.data.nearExpiry['30d'].slice(0, 8)} keyOf={(r: any) => r.id} columns={[
-              { key: 'product', label: t('inv.product'), render: (r: any) => r.product?.nameEn },
+              { key: 'product', label: t('inv.product'), render: (r: any) => productName(r.product, lang) },
               { key: 'batchNo', label: t('inv.batchNo') },
               { key: 'expiryDate', label: t('inv.expiry'), render: (r: any) => `${r.expiryDate.slice(0, 10)} (${r.daysToExpiry}d)` },
               { key: 'qtyOnHand', label: t('inv.onHand'), num: true },

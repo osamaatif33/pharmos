@@ -25,3 +25,9 @@ export function daysUntil(iso: string): number {
 
 export function todayISO() { return new Date().toISOString().slice(0, 10); }
 export function daysAgoISO(n: number) { return new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10); }
+
+/** Product label for display: the pharmacy's own language first, falling back to the other name. */
+export function productName(p: any, lang: string): string {
+  if (!p) return '';
+  return lang === 'ar' && p.nameAr ? p.nameAr : (p.nameEn ?? p.nameAr ?? '');
+}

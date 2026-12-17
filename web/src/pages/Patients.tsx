@@ -104,7 +104,7 @@ function NewPatientModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
         <Field label={t('common.name')}><input value={form.fullName} onChange={(e) => set('fullName', e.target.value)} /></Field>
         <Field label={t('common.phone')}><input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
         <Field label={t('common.email')}><input value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
-        <Field label="Address"><input value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
+        <Field label={t('patients.address')}><input value={form.address} onChange={(e) => set('address', e.target.value)} /></Field>
       </div>
       <label className="small"><input type="checkbox" checked={form.consentDataProcessing} onChange={(e) => set('consentDataProcessing', e.target.checked)} /> {t('patients.consent')}</label>
     </Modal>

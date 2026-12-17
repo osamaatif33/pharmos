@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { Badge, Card, Empty, Field, Modal, Table, useApi, useMoneyFmt, useToast } from '../components/ui';
-import { dateShort } from '../format';
+import { dateShort, productName } from '../format';
 
 export function Purchasing() {
   const { t, lang } = useI18n();
@@ -36,11 +36,11 @@ export function Purchasing() {
       {tab === 'reorder' && (
         <Card title={t('purch.reorder')}>
           <Table rows={reorder.data?.items ?? []} keyOf={(r: any) => r.productId} empty={t('common.empty')} columns={[
-            { key: 'nameEn', label: t('inv.product') },
+            { key: 'nameEn', label: t('inv.product'), render: (r: any) => productName(r, lang) },
             { key: 'onHand', label: t('inv.onHand'), num: true },
             { key: 'minStockLevel', label: t('inv.minLevel'), num: true },
             { key: 'sold30d', label: '30d', num: true },
-            { key: 'daysOfCover', label: 'Days cover', num: true },
+            { key: 'daysOfCover', label: t('purch.daysCover'), num: true },
             { key: 'suggestedQty', label: t('inv.reorder'), num: true },
             { key: 'supplierCostMinor', label: t('inv.value'), num: true, render: (r: any) => money(r.supplierCostMinor) },
           ]} />
@@ -52,7 +52,7 @@ export function Purchasing() {
           <Table rows={orders.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
             { key: 'number', label: t('purch.po') },
             { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
-            { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => `${i.product?.nameEn} ×${i.qty}`).join(', ') },
+            { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => `${productName(i.product, lang)} ×${i.qty}`).join(', ') },
             { key: 'totalMinor', label: t('common.total'), num: true, render: (r: any) => money(r.totalMinor) },
             { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind={r.status === 'RECEIVED' ? 'ok' : r.status === 'ORDERED' ? 'info' : 'muted'}>{r.status.replace(/_/g, ' ')}</Badge> },
             { key: 'actions', label: '', render: (r: any) => can('purchasing.manage') && r.status !== 'RECEIVED' ? <button className="btn-sm" onClick={() => setReceiving(r)}>{t('purch.receive')}</button> : null },
@@ -79,7 +79,7 @@ export function Purchasing() {
 }
 
 function ReceiveGoodsModal({ po, onClose, onSaved }: { po: any; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [invoiceNo, setInvoiceNo] = useState('');
   const [lines, setLines] = useState<any[]>(() => po.items.map((i: any) => ({
@@ -108,7 +108,7 @@ function ReceiveGoodsModal({ po, onClose, onSaved }: { po: any; onClose: () => v
           <strong>{l.name}</strong>
           <div className="form-grid">
             <Field label={t('common.qty')}><input value={l.qty} onChange={(e) => set(idx, 'qty', e.target.value)} inputMode="numeric" /></Field>
-            <Field label="Cost"><input value={l.unitCost} onChange={(e) => set(idx, 'unitCost', e.target.value)} inputMode="decimal" /></Field>
+            <Field label={t('inv.cost')}><input value={l.unitCost} onChange={(e) => set(idx, 'unitCost', e.target.value)} inputMode="decimal" /></Field>
             <Field label={t('inv.batchNo')}><input value={l.batchNo} onChange={(e) => set(idx, 'batchNo', e.target.value)} /></Field>
             <Field label={t('inv.expiry')}><input type="date" value={l.expiryDate} onChange={(e) => set(idx, 'expiryDate', e.target.value)} /></Field>
           </div>
@@ -119,7 +119,7 @@ function ReceiveGoodsModal({ po, onClose, onSaved }: { po: any; onClose: () => v
 }
 
 function NewPOModal({ suppliers, onClose, onSaved }: { suppliers: any[]; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? '');
   const [productQuery, setProductQuery] = useState('');
@@ -148,7 +148,7 @@ function NewPOModal({ suppliers, onClose, onSaved }: { suppliers: any[]; onClose
       </Field>
       <Field label={t('inv.product')}><input value={productQuery} onChange={(e) => setProductQuery(e.target.value)} placeholder={t('common.search')} /></Field>
       {products.map((p) => (
-        <div key={p.id} className="result-row" onClick={() => { setItems((prev) => [...prev, { productId: p.id, name: p.nameEn, qty: 10, cost: (p.costMinor / 100).toString() }]); setProducts([]); setProductQuery(''); }}>{p.nameEn}</div>
+        <div key={p.id} className="result-row" onClick={() => { setItems((prev) => [...prev, { productId: p.id, name: p.nameEn, qty: 10, cost: (p.costMinor / 100).toString() }]); setProducts([]); setProductQuery(''); }}>{productName(p, lang)}</div>
       ))}
       {items.map((it, idx) => (
         <div key={it.productId} className="row-between">

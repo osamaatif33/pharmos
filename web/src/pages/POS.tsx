@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { Badge, Card, Empty, Field, Modal, useMoneyFmt, useToast } from '../components/ui';
 import { CartLine, cartTotals } from '../money';
 import { queueSale } from '../offline';
+import { productName } from '../format';
 
 interface Product { id: string; nameEn: string; nameAr: string | null; sku: string; barcode: string | null; priceMinor: number; taxRatePct: number | null; stock: number; isPrescription: boolean; isControlled: boolean; activeIngredient: string | null; form: string | null; strength: string | null; }
 interface Warning { type: string; severity: string; code: string; message: string; productIds: string[]; }
@@ -82,7 +83,7 @@ export function POS() {
   }, [cart, patient]);
 
   const addProduct = useCallback((p: Product) => {
-    if (p.stock <= 0) { toast.push(`${p.nameEn} - ${t('pos.outOfStock')}`, 'error'); return; }
+    if (p.stock <= 0) { toast.push(`${productName(p, lang)} - ${t('pos.outOfStock')}`, 'error'); return; }
     setCart((prev) => {
       const found = prev.find((l) => l.productId === p.id);
       if (found) return prev.map((l) => l.productId === p.id ? { ...l, qty: Math.min(l.qty + 1, p.stock) } : l);

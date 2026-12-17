@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { Badge, Card, Empty, Field, Modal, Table, useApi, useToast } from '../components/ui';
-import { dateShort } from '../format';
+import { dateShort, productName } from '../format';
 
 const STATUS_KIND: Record<string, 'ok' | 'warn' | 'info' | 'danger' | 'muted'> = {
   DRAFT: 'muted', PENDING_VERIFICATION: 'warn', VERIFIED: 'ok', PARTIALLY_DISPENSED: 'info', DISPENSED: 'ok', CANCELLED: 'danger', EXPIRED: 'danger',
@@ -36,7 +36,7 @@ export function Prescriptions() {
         <div className="btn-row">
           <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 'auto' }}>
             <option value="">{t('common.all')}</option>
-            {Object.keys(STATUS_KIND).map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+            {Object.keys(STATUS_KIND).map((s) => <option key={s} value={s}>{t(`rx.st.${s}`)}</option>)}
           </select>
           {can('prescription.create') && <button className="btn-primary btn-sm" onClick={() => setCreating(true)}>+ {t('rx.new')}</button>}
         </div>
@@ -46,8 +46,8 @@ export function Prescriptions() {
         <Table rows={list.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
           { key: 'rxNumber', label: t('rx.number') },
           { key: 'patient', label: t('rx.patient'), render: (r: any) => `${r.patient?.fullName ?? ''} (${r.patient?.code ?? ''})` },
-          { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => i.product?.nameEn).join(', ') },
-          { key: 'status', label: t('rx.status'), render: (r: any) => <Badge kind={STATUS_KIND[r.status] ?? 'muted'}>{r.status.replace(/_/g, ' ')}</Badge> },
+          { key: 'items', label: t('rx.items'), render: (r: any) => r.items.map((i: any) => productName(i.product, lang)).join(', ') },
+          { key: 'status', label: t('rx.status'), render: (r: any) => <Badge kind={STATUS_KIND[r.status] ?? 'muted'}>{t(`rx.st.${r.status}`)}</Badge> },
           { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
           { key: 'actions', label: '', render: (r: any) => (
             <div className="btn-row">
@@ -67,20 +67,20 @@ export function Prescriptions() {
         }>
           <div className="row-between">
             <div><strong>{detail.patient?.fullName}</strong><div className="small muted">{detail.patient?.code}</div></div>
-            <Badge kind={STATUS_KIND[detail.status] ?? 'muted'}>{detail.status.replace(/_/g, ' ')}</Badge>
+            <Badge kind={STATUS_KIND[detail.status] ?? 'muted'}>{t(`rx.st.${detail.status}`)}</Badge>
           </div>
           {detail.patient?.allergies?.length > 0 && (
             <div className="alert warn">{t('patients.allergies')}: {detail.patient.allergies.map((a: any) => `${a.substance} (${a.severity})`).join(', ')}</div>
           )}
           <Table rows={detail.items} keyOf={(r: any) => r.id} columns={[
-            { key: 'product', label: t('rx.items'), render: (r: any) => r.product?.nameEn },
+            { key: 'product', label: t('rx.items'), render: (r: any) => productName(r.product, lang) },
             { key: 'prescribedQty', label: t('common.qty'), num: true },
             { key: 'dispensedQty', label: t('rx.dispensed'), num: true },
             { key: 'doseInstructions', label: t('common.notes') },
           ]} />
           <div className="small muted">{t('rx.expires')}: {dateShort(detail.expiresAt, lang)} · {t('rx.refills')}: {detail.refillsAllowed}</div>
           <div className="stack">
-            {detail.events?.map((e: any) => <div key={e.id} className="small muted">{dateShort(e.createdAt, lang)} · {e.status.replace(/_/g, ' ')} · {e.note}</div>)}
+            {detail.events?.map((e: any) => <div key={e.id} className="small muted">{dateShort(e.createdAt, lang)} · {t(`rx.st.${e.status}`)} · {e.note}</div>)}
           </div>
         </Modal>
       )}
@@ -89,7 +89,7 @@ export function Prescriptions() {
 }
 
 function NewRxModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [patientQuery, setPatientQuery] = useState('');
   const [patients, setPatients] = useState<any[]>([]);
@@ -143,7 +143,7 @@ function NewRxModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
       </Field>
       {products.map((p) => (
         <div key={p.id} className="result-row" onClick={() => { setItems((prev) => [...prev, { productId: p.id, name: p.nameEn, qty: 1, dose: '' }]); setProducts([]); setProductQuery(''); }}>
-          {p.nameEn} · {p.strength}
+          {productName(p, lang)} · {p.strength}
         </div>
       ))}
       {items.map((it, idx) => (

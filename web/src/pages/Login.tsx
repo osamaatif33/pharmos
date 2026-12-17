@@ -5,10 +5,10 @@ import { useI18n, LOCALE_META } from '../i18n';
 import { Card, Field } from '../components/ui';
 
 const DEMO = [
-  { email: 'owner@pharmos.app', password: 'Owner#12345', role: 'Owner' },
-  { email: 'pharmacist@pharmos.app', password: 'Pharma#12345', role: 'Pharmacist' },
-  { email: 'cashier@pharmos.app', password: 'Cashier#12345', role: 'Cashier' },
-  { email: 'inventory@pharmos.app', password: 'Stock#12345', role: 'Inventory clerk' },
+  { email: 'owner@pharmos.app', password: 'Owner#12345', role: 'roles.owner' },
+  { email: 'pharmacist@pharmos.app', password: 'Pharma#12345', role: 'roles.pharmacist' },
+  { email: 'cashier@pharmos.app', password: 'Cashier#12345', role: 'roles.cashier' },
+  { email: 'inventory@pharmos.app', password: 'Stock#12345', role: 'roles.inventory_clerk' },
 ];
 
 export function Login() {
@@ -62,7 +62,7 @@ export function Login() {
             <div className="demo-list">
               {DEMO.map((d) => (
                 <button key={d.email} className="btn-sm" style={{ justifyContent: 'flex-start' }} onClick={() => { setEmail(d.email); setPassword(d.password); }}>
-                  {d.role} · {d.email}
+                  {t(d.role)} · {d.email}
                 </button>
               ))}
             </div>

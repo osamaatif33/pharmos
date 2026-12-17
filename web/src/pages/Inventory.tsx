@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { Badge, Card, Empty, Field, Modal, Table, useApi, useMoneyFmt, useToast } from '../components/ui';
-import { dateShort, daysUntil } from '../format';
+import { dateShort, daysUntil, productName } from '../format';
 
 type Tab = 'alerts' | 'products' | 'batches' | 'movements' | 'transfers';
 
@@ -60,7 +60,7 @@ export function Inventory() {
           </Card>
           <Card title={`${t('inv.expired')} (${alerts.data?.expired?.length ?? 0})`}>
             <Table rows={alerts.data?.expired ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
-              { key: 'product', label: t('inv.product'), render: (r: any) => r.product?.nameEn },
+              { key: 'product', label: t('inv.product'), render: (r: any) => productName(r.product, lang) },
               { key: 'batchNo', label: t('inv.batchNo') },
               { key: 'expiryDate', label: t('inv.expiry'), render: (r: any) => dateShort(r.expiryDate, lang) },
               { key: 'qtyOnHand', label: t('inv.onHand'), num: true },
@@ -70,7 +70,7 @@ export function Inventory() {
           {['30d', '60d', '90d'].map((bucket) => (
             <Card key={bucket} title={`${t('inv.expiring')} ${bucket} (${alerts.data?.nearExpiry?.[bucket]?.length ?? 0})`}>
               <Table rows={(alerts.data?.nearExpiry?.[bucket] ?? []).slice(0, 12)} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
-                { key: 'product', label: t('inv.product'), render: (r: any) => r.product?.nameEn },
+                { key: 'product', label: t('inv.product'), render: (r: any) => productName(r.product, lang) },
                 { key: 'batchNo', label: t('inv.batchNo') },
                 { key: 'expiryDate', label: t('inv.expiry'), render: (r: any) => dateShort(r.expiryDate, lang) },
                 { key: 'qtyOnHand', label: t('inv.onHand'), num: true },
@@ -110,7 +110,7 @@ export function Inventory() {
       {tab === 'batches' && (
         <Card title={t('inv.batches')}>
           <Table rows={batches.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
-            { key: 'product', label: t('inv.product'), render: (r: any) => r.product?.nameEn },
+            { key: 'product', label: t('inv.product'), render: (r: any) => productName(r.product, lang) },
             { key: 'batchNo', label: t('inv.batchNo') },
             { key: 'expiryDate', label: t('inv.expiry'), render: (r: any) => {
               const d = daysUntil(r.expiryDate);
@@ -128,7 +128,7 @@ export function Inventory() {
         <Card title={t('inv.movements')}>
           <Table rows={movements.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
             { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
-            { key: 'product', label: t('inv.product'), render: (r: any) => r.product?.nameEn },
+            { key: 'product', label: t('inv.product'), render: (r: any) => productName(r.product, lang) },
             { key: 'type', label: 'Type' },
             { key: 'qtyDelta', label: t('common.qty'), num: true, render: (r: any) => <span style={{ color: r.qtyDelta < 0 ? 'var(--danger)' : 'var(--ok)' }}>{r.qtyDelta}</span> },
             { key: 'balanceAfter', label: t('inv.onHand'), num: true },
@@ -178,16 +178,16 @@ function ProductModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   return (
     <Modal title={t('inv.newProduct')} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save}>{t('common.save')}</button></>}>
       <div className="form-grid">
-        <Field label="SKU"><input value={form.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
-        <Field label="Barcode"><input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} /></Field>
-        <Field label="Name (EN)"><input value={form.nameEn} onChange={(e) => set('nameEn', e.target.value)} /></Field>
-        <Field label="Name (AR)"><input value={form.nameAr} onChange={(e) => set('nameAr', e.target.value)} /></Field>
-        <Field label="Active ingredient"><input value={form.activeIngredient} onChange={(e) => set('activeIngredient', e.target.value)} /></Field>
-        <Field label="Drug class"><input value={form.drugClass} onChange={(e) => set('drugClass', e.target.value)} /></Field>
-        <Field label="Form"><input value={form.form} onChange={(e) => set('form', e.target.value)} /></Field>
-        <Field label="Strength"><input value={form.strength} onChange={(e) => set('strength', e.target.value)} /></Field>
+        <Field label={t('inv.sku')}><input value={form.sku} onChange={(e) => set('sku', e.target.value)} /></Field>
+        <Field label={t('inv.barcode')}><input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} /></Field>
+        <Field label={t('inv.nameEn')}><input value={form.nameEn} onChange={(e) => set('nameEn', e.target.value)} /></Field>
+        <Field label={t('inv.nameAr')}><input value={form.nameAr} onChange={(e) => set('nameAr', e.target.value)} /></Field>
+        <Field label={t('inv.activeIngredient')}><input value={form.activeIngredient} onChange={(e) => set('activeIngredient', e.target.value)} /></Field>
+        <Field label={t('inv.drugClass')}><input value={form.drugClass} onChange={(e) => set('drugClass', e.target.value)} /></Field>
+        <Field label={t('inv.form')}><input value={form.form} onChange={(e) => set('form', e.target.value)} /></Field>
+        <Field label={t('inv.strength')}><input value={form.strength} onChange={(e) => set('strength', e.target.value)} /></Field>
         <Field label={t('common.price')}><input value={form.price} onChange={(e) => set('price', e.target.value)} inputMode="decimal" /></Field>
-        <Field label="Cost"><input value={form.cost} onChange={(e) => set('cost', e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('inv.cost')}><input value={form.cost} onChange={(e) => set('cost', e.target.value)} inputMode="decimal" /></Field>
         <Field label={t('inv.minLevel')}><input value={form.minStockLevel} onChange={(e) => set('minStockLevel', e.target.value)} inputMode="numeric" /></Field>
         <Field label={t('inv.reorder')}><input value={form.reorderQty} onChange={(e) => set('reorderQty', e.target.value)} inputMode="numeric" /></Field>
       </div>
@@ -200,7 +200,7 @@ function ProductModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 }
 
 function ReceiveModal({ product, onClose, onSaved }: { product: any; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [form, setForm] = useState({ batchNo: '', expiryDate: '', qty: '', cost: (product.costMinor / 100).toString() });
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -211,19 +211,19 @@ function ReceiveModal({ product, onClose, onSaved }: { product: any; onClose: ()
     } catch (e: any) { toast.push(e.message, 'error'); }
   }
   return (
-    <Modal title={`${t('inv.receive')} · ${product.nameEn}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save}>{t('common.save')}</button></>}>
+    <Modal title={`${t('inv.receive')} · ${productName(product, lang)}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save}>{t('common.save')}</button></>}>
       <div className="form-grid">
         <Field label={t('inv.batchNo')}><input value={form.batchNo} onChange={(e) => set('batchNo', e.target.value)} /></Field>
         <Field label={t('inv.expiry')}><input type="date" value={form.expiryDate} onChange={(e) => set('expiryDate', e.target.value)} /></Field>
         <Field label={t('common.qty')}><input value={form.qty} onChange={(e) => set('qty', e.target.value)} inputMode="numeric" /></Field>
-        <Field label="Cost"><input value={form.cost} onChange={(e) => set('cost', e.target.value)} inputMode="decimal" /></Field>
+        <Field label={t('inv.cost')}><input value={form.cost} onChange={(e) => set('cost', e.target.value)} inputMode="decimal" /></Field>
       </div>
     </Modal>
   );
 }
 
 function AdjustModal({ product, onClose, onSaved }: { product: any; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const batches = useApi<any>(`/inventory/batches?productId=${product.id}`);
   const [batchId, setBatchId] = useState('');
@@ -237,7 +237,7 @@ function AdjustModal({ product, onClose, onSaved }: { product: any; onClose: () 
     } catch (e: any) { toast.push(e.message, 'error'); }
   }
   return (
-    <Modal title={`${t('inv.adjust')} · ${product.nameEn}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save}>{t('common.save')}</button></>}>
+    <Modal title={`${t('inv.adjust')} · ${productName(product, lang)}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-primary" onClick={save}>{t('common.save')}</button></>}>
       <Field label={t('inv.batchNo')}>
         <select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
           <option value="">—</option>
@@ -258,7 +258,7 @@ function AdjustModal({ product, onClose, onSaved }: { product: any; onClose: () 
 }
 
 function WriteOffModal({ batch, onClose, onSaved }: { batch: any; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const [qty, setQty] = useState(String(batch.qtyOnHand));
   const [reason, setReason] = useState('EXPIRED');
@@ -269,7 +269,7 @@ function WriteOffModal({ batch, onClose, onSaved }: { batch: any; onClose: () =>
     } catch (e: any) { toast.push(e.message, 'error'); }
   }
   return (
-    <Modal title={`${t('inv.writeOff')} · ${batch.product?.nameEn ?? batch.batchNo}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-danger" onClick={save}>{t('common.confirm')}</button></>}>
+    <Modal title={`${t('inv.writeOff')} · ${batch.product ? productName(batch.product, lang) : batch.batchNo}`} onClose={onClose} footer={<><button onClick={onClose}>{t('common.cancel')}</button><button className="btn-danger" onClick={save}>{t('common.confirm')}</button></>}>
       <div className="form-grid">
         <Field label={t('common.qty')}><input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" /></Field>
         <Field label={t('common.reason')}>
@@ -284,14 +284,14 @@ function WriteOffModal({ batch, onClose, onSaved }: { batch: any; onClose: () =>
 
 
 function TransferModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const branches = useApi<any>('/branches');
   const batches = useApi<any>('/inventory/batches?pageSize=200');
   const [toBranchId, setToBranchId] = useState('');
   const [lines, setLines] = useState<any[]>([]);
   const [note, setNote] = useState('');
-  const add = (b: any) => setLines((prev) => prev.find((l) => l.batchId === b.id) ? prev : [...prev, { batchId: b.id, label: `${b.product?.nameEn} · ${b.batchNo} · ${b.expiryDate.slice(0, 10)}`, qty: 1, available: b.qtyOnHand }]);
+  const add = (b: any) => setLines((prev) => prev.find((l) => l.batchId === b.id) ? prev : [...prev, { batchId: b.id, label: `${productName(b.product, lang)} · ${b.batchNo} · ${b.expiryDate.slice(0, 10)}`, qty: 1, available: b.qtyOnHand }]);
   async function save() {
     try {
       await api.post('/inventory/transfers', { toBranchId, note, items: lines.map((l) => ({ batchId: l.batchId, qty: Number(l.qty) })) });
@@ -310,7 +310,7 @@ function TransferModal({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         <select value="" onChange={(e) => { const b = (batches.data?.items ?? []).find((x: any) => x.id === e.target.value); if (b) add(b); }}>
           <option value="">—</option>
           {(batches.data?.items ?? []).filter((b: any) => !b.expired).map((b: any) => (
-            <option key={b.id} value={b.id}>{b.product?.nameEn} · {b.batchNo} · {b.qtyOnHand}</option>
+            <option key={b.id} value={b.id}>{productName(b.product, lang)} · {b.batchNo} · {b.qtyOnHand}</option>
           ))}
         </select>
       </Field>

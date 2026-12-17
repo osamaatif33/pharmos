@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { useI18n } from '../i18n';
 import { Badge, Card, Table, useApi, useMoneyFmt, useToast } from '../components/ui';
-import { daysAgoISO, todayISO } from '../format';
+import { daysAgoISO, dateShort, todayISO } from '../format';
 
 const REPORTS = [
   { id: 'sales-summary', label: 'reports.sales', params: 'groupBy=day', cols: [
@@ -71,7 +71,7 @@ export function Reports() {
 
 
 function ClaimsPanel() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const money = useMoneyFmt();
   const pending = useApi<any>('/insurance/pending');
@@ -79,7 +79,7 @@ function ClaimsPanel() {
   async function submit(saleId: string) {
     try {
       await api.post('/insurance/claims', { saleId, submit: true });
-      toast.push('Claim submitted', 'success');
+      toast.push(t('ins.submitted'), 'success');
       pending.reload(); claims.reload();
     } catch (e: any) { toast.push(e.message, 'error'); }
   }
@@ -88,26 +88,26 @@ function ClaimsPanel() {
   }
   return (
     <>
-      <Card title="Insured sales without a claim">
-        <Table rows={pending.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
+      <Card title={t('ins.pendingTitle')}>
+        <Table rows={pending.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('ins.noPending')} columns={[
           { key: 'number', label: '#' },
-          { key: 'createdAt', label: t('common.date'), render: (r: any) => String(r.createdAt).slice(0, 10) },
-          { key: 'insuranceCoveredMinor', label: 'Covered', num: true, render: (r: any) => money(r.insuranceCoveredMinor) },
-          { key: 'patientCopayMinor', label: 'Co-pay', num: true, render: (r: any) => money(r.patientCopayMinor) },
-          { key: 'actions', label: '', render: (r: any) => <button className="btn-sm btn-primary" onClick={() => submit(r.id)}>Submit claim</button> },
+          { key: 'createdAt', label: t('common.date'), render: (r: any) => dateShort(r.createdAt, lang) },
+          { key: 'insuranceCoveredMinor', label: t('ins.covered'), num: true, render: (r: any) => money(r.insuranceCoveredMinor) },
+          { key: 'patientCopayMinor', label: t('ins.copay'), num: true, render: (r: any) => money(r.patientCopayMinor) },
+          { key: 'actions', label: '', render: (r: any) => <button className="btn-sm btn-primary" onClick={() => submit(r.id)}>{t('ins.submit')}</button> },
         ]} />
       </Card>
-      <Card title="Claims">
-        <Table rows={claims.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('common.empty')} columns={[
+      <Card title={t('ins.claimsTitle')}>
+        <Table rows={claims.data?.items ?? []} keyOf={(r: any) => r.id} empty={t('ins.noClaims')} columns={[
           { key: 'sale', label: '#', render: (r: any) => r.sale?.number },
-          { key: 'providerName', label: 'Provider' },
-          { key: 'amountMinor', label: 'Amount', num: true, render: (r: any) => money(r.amountMinor) },
+          { key: 'providerName', label: t('ins.provider') },
+          { key: 'amountMinor', label: t('ins.amount'), num: true, render: (r: any) => money(r.amountMinor) },
           { key: 'status', label: t('common.status'), render: (r: any) => <Badge kind={r.status === 'ACCEPTED' ? 'ok' : r.status === 'REJECTED' ? 'danger' : 'info'}>{r.status}</Badge> },
-          { key: 'externalRef', label: 'Ref' },
+          { key: 'externalRef', label: t('ins.ref') },
           { key: 'actions', label: '', render: (r: any) => r.status === 'SUBMITTED' ? (
             <div className="btn-row">
-              <button className="btn-sm" onClick={() => setStatus(r.id, 'ACCEPTED')}>Accept</button>
-              <button className="btn-sm" onClick={() => setStatus(r.id, 'REJECTED')}>Reject</button>
+              <button className="btn-sm" onClick={() => setStatus(r.id, 'ACCEPTED')}>{t('ins.accept')}</button>
+              <button className="btn-sm" onClick={() => setStatus(r.id, 'REJECTED')}>{t('ins.reject')}</button>
             </div>
           ) : null },
         ]} />
