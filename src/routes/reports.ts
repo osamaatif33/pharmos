@@ -50,6 +50,8 @@ reportsRouter.get('/sales-summary', requirePermission('reports.read'), asyncHand
 }));
 
 reportsRouter.get('/top-movers', requirePermission('reports.read'), asyncHandler(async (req: AuthedRequest, res) => {
+  const cfg = await getConfig(req.user!.branchId);
+  const pick = (en: string, ar: string | null) => (cfg.locale === 'ar' && ar ? ar : en);
   const q = rangeSchema.parse(req.query);
   const { from, to } = bounds(q);
   const rows = await prisma.$queryRawUnsafe<any[]>(
@@ -60,18 +62,19 @@ reportsRouter.get('/top-movers', requirePermission('reports.read'), asyncHandler
      GROUP BY p.id, p."nameEn", p."nameAr", p.sku ORDER BY qty DESC LIMIT $4`,
     req.user!.branchId, from, to, q.limit,
   );
-  const mapped = rows.map((r) => ({ product: r.nameEn, sku: r.sku, qty: r.qty, revenueMinor: n(r.revenue), marginMinor: n(r.revenue) - n(r.cost) }));
+  const mapped = rows.map((r) => ({ product: pick(r.nameEn, r.nameAr), sku: r.sku, qty: r.qty, revenueMinor: n(r.revenue), marginMinor: n(r.revenue) - n(r.cost) }));
   emit(req, res, { name: 'top-movers', title: 'Top movers', rows: mapped, columns: [{ key: 'product', label: 'Product' }, { key: 'sku', label: 'SKU' }, { key: 'qty', label: 'Units' }, { key: 'revenueMinor', label: 'Revenue' }, { key: 'marginMinor', label: 'Margin' }] });
 }));
 
 reportsRouter.get('/slow-movers', requirePermission('reports.read'), asyncHandler(async (req: AuthedRequest, res) => {
   const q = rangeSchema.extend({ days: z.coerce.number().default(90) }).parse(req.query);
   const since = new Date(Date.now() - q.days * 86_400_000);
+  const cfg = await getConfig(req.user!.branchId);
   const products = await prisma.product.findMany({ where: { branchId: req.user!.branchId ?? '', isActive: true } });
   const sold = await prisma.saleItem.groupBy({ by: ['productId'], where: { sale: { branchId: req.user!.branchId ?? '', status: 'COMPLETED', createdAt: { gte: since } } }, _sum: { qty: true } });
   const stock = await prisma.batch.groupBy({ by: ['productId'], where: { branchId: req.user!.branchId ?? '' }, _sum: { qtyOnHand: true } });
   const rows = products.map((p) => ({
-    product: p.nameEn, sku: p.sku,
+    product: cfg.locale === 'ar' && p.nameAr ? p.nameAr : p.nameEn, sku: p.sku,
     qtySold: sold.find((s) => s.productId === p.id)?._sum.qty ?? 0,
     onHand: stock.find((s) => s.productId === p.id)?._sum.qtyOnHand ?? 0,
   })).sort((a, b) => a.qtySold - b.qtySold).slice(0, q.limit);
@@ -81,8 +84,9 @@ reportsRouter.get('/slow-movers', requirePermission('reports.read'), asyncHandle
 reportsRouter.get('/stock-valuation', requirePermission('reports.read'), asyncHandler(async (req: AuthedRequest, res) => {
   const branchId = req.user!.branchId ?? '';
   const batches = await prisma.batch.findMany({ where: { branchId, qtyOnHand: { gt: 0 } }, include: { product: true } });
+  const cfg = await getConfig(req.user!.branchId);
   const rows = batches.map((b) => ({
-    product: b.product.nameEn, sku: b.product.sku, batchNo: b.batchNo, expiry: b.expiryDate.toISOString().slice(0, 10),
+    product: cfg.locale === 'ar' && b.product.nameAr ? b.product.nameAr : b.product.nameEn, sku: b.product.sku, batchNo: b.batchNo, expiry: b.expiryDate.toISOString().slice(0, 10),
     qty: b.qtyOnHand, costValueMinor: b.qtyOnHand * b.costMinor, retailValueMinor: b.qtyOnHand * b.product.priceMinor,
   }));
   const totals = rows.reduce((s, r) => ({ cost: s.cost + r.costValueMinor, retail: s.retail + r.retailValueMinor }), { cost: 0, retail: 0 });
@@ -95,9 +99,10 @@ reportsRouter.get('/expiry-loss', requirePermission('reports.read'), asyncHandle
   const { from, to } = bounds(q);
   const rows = await prisma.stockMovement.findMany({
     where: { branchId: req.user!.branchId ?? '', type: 'WRITE_OFF', createdAt: { gte: from, lte: to } },
-    include: { product: { select: { nameEn: true, sku: true } } }, orderBy: { createdAt: 'desc' },
+    include: { product: { select: { nameEn: true, nameAr: true, sku: true } } }, orderBy: { createdAt: 'desc' },
   });
-  const mapped = rows.map((m) => ({ date: m.createdAt.toISOString().slice(0, 10), product: m.product.nameEn, sku: m.product.sku, qty: -m.qtyDelta, reason: m.reason, lossMinor: (m.unitCostMinor ?? 0) * -m.qtyDelta }));
+  const cfg = await getConfig(req.user!.branchId);
+  const mapped = rows.map((m) => ({ date: m.createdAt.toISOString().slice(0, 10), product: cfg.locale === 'ar' && m.product.nameAr ? m.product.nameAr : m.product.nameEn, sku: m.product.sku, qty: -m.qtyDelta, reason: m.reason, lossMinor: (m.unitCostMinor ?? 0) * -m.qtyDelta }));
   emit(req, res, { name: 'expiry-loss', title: 'Write-offs (expiry, damage, loss)', rows: mapped, columns: [{ key: 'date', label: 'Date' }, { key: 'product', label: 'Product' }, { key: 'qty', label: 'Qty' }, { key: 'reason', label: 'Reason' }, { key: 'lossMinor', label: 'Loss' }] });
 }));
 
