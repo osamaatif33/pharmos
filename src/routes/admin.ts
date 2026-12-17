@@ -143,6 +143,7 @@ metaRouter.get('/permissions', asyncHandler(async (_req, res) => {
 metaRouter.get('/public-config', asyncHandler(async (_req, res) => {
   const cfg = await getConfig(null);
   res.json({
+    demo: process.env.DEMO_MODE === 'true' || process.env.RENDER === 'true',
     pharmacyName: cfg.pharmacyName, currency: cfg.currency, currencyExponent: cfg.currencyExponent, currencySymbol: cfg.currencySymbol,
     locale: cfg.locale, fallbackLocale: cfg.fallbackLocale, taxRatePct: cfg.taxRatePct, taxInclusive: cfg.taxInclusive, taxLabel: cfg.taxLabel,
     dateFormat: cfg.dateFormat, paymentMethods: cfg.paymentMethods, features: { insurance: cfg.insurance.enabled, delivery: cfg.delivery.enabled, loyalty: cfg.loyalty.enabled, controlled: cfg.controlled.enabled },

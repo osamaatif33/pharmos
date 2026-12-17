@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
-import { useI18n, dictionaries, LOCALE_META } from '../i18n';
+import { useI18n, LOCALE_META } from '../i18n';
+import { useApi } from './ui';
 
 const PATHS: Record<string, string> = {
   dashboard: 'M3 3h7v7H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 14h7v7H3z',
@@ -44,6 +45,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const nav = useNavigate();
+  const pub = useApi<any>('/meta/public-config');
 
   React.useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
@@ -73,6 +75,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="main">
+        {pub.data?.demo && (
+          <div className="demo-bar">DEMO · بيانات وهمية للعرض فقط — مش للاستخدام الحقيقي في صيدلية · sample data, not for real pharmacy use</div>
+        )}
         {!online && <div className="offline-bar">{t('common.offline')}</div>}
         <header className="topbar">
           <button className="menu-toggle btn-ghost" onClick={() => setOpen((v) => !v)} aria-label="menu">☰</button>

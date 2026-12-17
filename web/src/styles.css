@@ -196,3 +196,5 @@ td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
   .content { padding: 0; }
   .card { box-shadow: none; border: none; }
 }
+
+.demo-bar { background: #7c2d12; color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .02em; padding: .35rem 1rem; text-align: center; }
