@@ -84,11 +84,11 @@ async function main() {
 
   await prisma.countryProfile.createMany({ data: PROFILES.map((p) => ({ ...p, paymentMethods: p.paymentMethods as any, isBuiltIn: true })) });
 
-  const branch = await prisma.branch.create({ data: { code: 'MAIN', name: 'PharmOS Demo Pharmacy', address: '12 El Nasr St, Nasr City, Cairo', phone: '+20 2 1234 5678', timezone: 'Africa/Cairo' } });
-  const second = await prisma.branch.create({ data: { code: 'BR2', name: 'PharmOS Demo - Maadi Branch', address: '5 Road 9, Maadi, Cairo', phone: '+20 2 8765 4321', timezone: 'Africa/Cairo' } });
+  const branch = await prisma.branch.create({ data: { code: 'MAIN', name: 'Al Nour Pharmacy', address: '12 El Nasr St, Nasr City, Cairo', phone: '+20 2 1234 5678', timezone: 'Africa/Cairo' } });
+  const second = await prisma.branch.create({ data: { code: 'BR2', name: 'Al Nour Pharmacy - Maadi Branch', address: '5 Road 9, Maadi, Cairo', phone: '+20 2 8765 4321', timezone: 'Africa/Cairo' } });
 
   const pw = async (p: string) => bcrypt.hash(p, 10);
-  const owner = await prisma.user.create({ data: { email: 'owner@pharmos.app', fullName: 'Osama Atif', role: 'OWNER', passwordHash: await pw('Owner#12345'), branchId: branch.id, locale: 'ar', phone: '+201280146600' } });
+  const owner = await prisma.user.create({ data: { email: 'owner@pharmos.app', fullName: 'Dr. Ahmed Fathy', role: 'OWNER', passwordHash: await pw('Owner#12345'), branchId: branch.id, locale: 'ar', phone: '+201280146600' } });
   const pharmacist = await prisma.user.create({ data: { email: 'pharmacist@pharmos.app', fullName: 'Dr. Mona Hassan', role: 'PHARMACIST', passwordHash: await pw('Pharma#12345'), branchId: branch.id, locale: 'ar' } });
   const cashier = await prisma.user.create({ data: { email: 'cashier@pharmos.app', fullName: 'Karim Adel', role: 'CASHIER', passwordHash: await pw('Cashier#12345'), branchId: branch.id, locale: 'ar' } });
   const clerk = await prisma.user.create({ data: { email: 'inventory@pharmos.app', fullName: 'Sara Mahmoud', role: 'INVENTORY_CLERK', passwordHash: await pw('Stock#12345'), branchId: branch.id, locale: 'en' } });
@@ -97,10 +97,10 @@ async function main() {
     data: {
       key: 'config', branchId: null, updatedBy: owner.id,
       value: {
-        pharmacyName: 'PharmOS Demo Pharmacy', legalName: 'PharmOS Demo LLC', licenseNo: 'PH-2026-0042', countryProfile: 'EG',
+        pharmacyName: 'Al Nour Pharmacy', legalName: 'Al Nour Pharmacy LLC', licenseNo: 'PH-2026-0042', countryProfile: 'EG',
         currency: 'EGP', currencyExponent: 2, currencySymbol: 'E£', taxRatePct: 14, taxInclusive: true, taxLabel: 'VAT',
         locale: 'ar', fallbackLocale: 'en', dateFormat: 'dd/MM/yyyy', timezone: 'Africa/Cairo',
-        receipt: { header: 'PharmOS Demo Pharmacy - Licensed Pharmacy', footer: 'Thank you for your visit. Keep your receipt.', showTaxId: true, taxId: '100-200-300', showPharmacist: true },
+        receipt: { header: 'Al Nour Pharmacy - Licensed Pharmacy', footer: 'Thank you for your visit. Keep your receipt.', showTaxId: true, taxId: '100-200-300', showPharmacist: true },
         loyalty: { enabled: true, pointsPerCurrencyUnit: 1, redeemValueMinor: 100, minRedeemPoints: 100 },
         insurance: { enabled: true, defaultCoveragePct: 70 },
         safety: { enabled: true, blockOnWarnings: true, requirePharmacistOverride: true, maxDoseCheck: true, duplicateTherapyCheck: true },
